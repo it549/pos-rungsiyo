@@ -1,0 +1,39 @@
+# S1.1 — PostgreSQL environment (isolated from the original docker-compose.yml)
+#
+# - Separate Compose project name (nodedr-pos-pg) -> separate network and volume.
+# - Uses a NEW named volume (pos_pg_data). It never references the SQLite volume
+#   "nodedr-pos_data" or any container/service of the original stack.
+# - Bound to 127.0.0.1 only. Default host port 5433 (5432 left free for other installs).
+# - No credentials are committed: POSTGRES_PASSWORD is required from docker/postgres/.env
+#   (git-ignored) or the shell environment. See docker/postgres/README.md.
+#
+# Run from repo root:
+#   docker compose -f docker/postgres/docker-compose.postgres.yml --env-file docker/postgres/.env up -d
+name: nodedr-pos-pg
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: nodedr-pos-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pos}
+      POSTGRES_USER: ${POSTGRES_USER:-pos_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in docker/postgres/.env (copy from .env.example)}
+      TZ: ${POSTGRES_TZ:-Asia/Bangkok}
+      PGTZ: ${POSTGRES_TZ:-Asia/Bangkok}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pos_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  pos_pg_data:
+    name: nodedr-pos-pg_pos_pg_data

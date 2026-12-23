@@ -34,8 +34,9 @@ request the source of the version they are using from the company's IT team.
 
 The NodeDR POS name and logo are not licensed under the AGPL-3.0 (see
 [`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md)). Rungsiyo POS refers to them
-only to identify the original project. They are still present in parts of this
-repository that have not been rebranded yet.
+only to identify the original project. They are still present in internal names
+(packages, cookies, environment variables), upstream documents and the upstream
+install scripts.
 
 ## Upstream files / ไฟล์จากต้นทาง
 

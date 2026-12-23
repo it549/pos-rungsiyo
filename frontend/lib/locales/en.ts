@@ -24,7 +24,7 @@ export const en = {
   "shell.lowStockAlerts": "{count} low-stock alerts",
   "shell.primaryNav": "Primary",
 
-  "login.title": "Sign in to nodedr-pos",
+  "login.title": "Sign in to Rungsiyo POS",
   "login.email": "Email",
   "login.password": "Password",
   "login.signingIn": "Signing in...",
@@ -33,7 +33,7 @@ export const en = {
   "login.passwordRequired": "Password is required",
   "login.failed": "Login failed",
 
-  "onboarding.welcome": "Welcome to nodedr-pos",
+  "onboarding.welcome": "Welcome to Rungsiyo POS",
   "onboarding.subtitle": "Let's set up your shop.",
   "onboarding.progress": "Onboarding progress",
   "onboarding.step.account": "Account",
@@ -837,13 +837,6 @@ export const en = {
   "productModal.added": "Product added",
   "productModal.saveFailed": "Could not save product",
 
-  "quickstart.macNote": "Installs Docker Desktop via Homebrew if it's missing. macOS may show a one-time permission prompt on Docker's first launch — approve it.",
-  "quickstart.linuxNote": "Installs Docker Engine via the official get.docker.com script if it's missing.",
-  "quickstart.windowsNote": "Run in PowerShell. Installs Docker Desktop via winget if it's missing — if Windows needs a restart to enable WSL2, restart and run the same command again.",
-  "quickstart.osAria": "Operating system",
-  "quickstart.copyCommand": "Copy command",
-  "quickstart.desc": "One command, checks for Docker and installs it if it's missing, then installs and starts nodedr-pos. ",
-  "quickstart.readScript": "Read the script before running it",
 
   "reportsCharts.dailyRevenueAria": "Daily revenue, {count} days",
   "reportsCharts.billsLabel": "bills",
@@ -915,7 +908,8 @@ export const en = {
   "passwordConfirm.confirm": "Confirm",
   "passwordConfirm.error": "That didn't work — try again",
 
-  "brand.developedBy": "Developed by",
+  "brand.basedOn": "Based on",
+  "brand.sourceCode": "Source code is available from the IT team.",
 
 
   "category.groceries": "Groceries",

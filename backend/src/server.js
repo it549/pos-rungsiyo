@@ -85,5 +85,5 @@ app.use((err, req, res, next) => {
 // HOST pins the listener to one interface; unset keeps all interfaces.
 const listenArgs = process.env.HOST ? [PORT, process.env.HOST] : [PORT];
 app.listen(...listenArgs, () => {
-  console.log(`nodedr-pos backend listening on ${process.env.HOST || '0.0.0.0'}:${PORT}`);
+  console.log(`Rungsiyo POS backend listening on ${process.env.HOST || '0.0.0.0'}:${PORT}`);
 });

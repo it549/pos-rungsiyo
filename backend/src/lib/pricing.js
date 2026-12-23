@@ -7,7 +7,7 @@
 //     GST-INCLUSIVE — a retailer cannot charge above MRP, and GST is a
 //     component of it, not an amount added on top. So the price entered on
 //     a product is what the customer pays per unit; GST is backed OUT of
-//     it for display/compliance (CGST/SGST breakup), never added on.
+//     it for display/compliance (tax breakdown), never added on.
 //   - A product may carry a standing discount (a markdown set on the
 //     product itself, either a percent or a flat currency amount) —
 //     applied first, so the line's effective MRP is already discounted
@@ -17,7 +17,7 @@
 //     applied to the inclusive subtotal, then prorated across lines by
 //     their share of the subtotal — same proration design as before, just
 //     operating on inclusive amounts throughout instead of exclusive ones.
-//   - GST (CGST/SGST) shown on the receipt is backed out of each line's
+//   - GST shown on the receipt is backed out of each line's
 //     post-discount inclusive amount using that line's own rate, purely
 //     for the legally-required tax breakup — it does NOT get added to
 //     reach the total, because it was never excluded from `sellingPrice`

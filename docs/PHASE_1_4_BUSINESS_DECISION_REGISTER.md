@@ -39,6 +39,11 @@
 | C-17 | ข้อมูลเดิม | SQLite เดิมเป็นข้อมูลทดสอบ ไม่ต้อง migrate; **ต้องเก็บไฟล์ไว้ ห้ามลบ** | Phase 1.2 งาน §1–2 |
 | C-18 | Supplier/PO/Serial/Warranty | เก็บ feature ไว้ก่อน | Phase 1.2 งาน §4 |
 | C-19 | Scale | ใช้งานพร้อมกัน 2–5 เครื่อง/2–5 ผู้ใช้; Server เริ่มต้น Laptop Windows 11 (Ryzen AI 7 350, 24 GB, SSD); ย้าย Company Server ภายหลัง | G13 §3.7 (ข้อกำหนดบริษัท) |
+| C-20 | ตัดระบบเสริมและชุดติดตั้ง (อนุมัติแล้ว) | `updater`/docker.sock, cloudflared, Windows Store/desktop, CasaOS, .deb — ดำเนินการในงาน Cleanup; ต้องตรวจ dependency ก่อน และห้ามลบ shared utility | T0 (คำตอบผู้ใช้ 2026-12-23) ข้อ 1; เดิมอยู่ใน P-11 |
+| C-21 | ตัดฟีเจอร์ช่องทางขาย/เสริม (อนุมัติแล้ว) | External API/MCP, Orders/พอร์ทัลลูกค้า, Stripe/Square, UPI, FX, loyalty, WhatsApp, email reports, announcements, ภาษาสเปน, หน้า/โมดูล Integrations, customer PWA — เงื่อนไขเดียวกับ C-20 | T0 (คำตอบผู้ใช้ 2026-12-23) ข้อ 2 และคำยืนยันเพิ่มเติมเรื่อง Integrations/customer PWA; เดิมอยู่ใน P-11 |
+| C-22 | License | ใช้ AGPL-3.0 ต่อ (ไม่ซื้อ commercial license); ให้ฝ่ายกฎหมายตรวจเรื่อง §13 และ attribution ก่อนใช้งานจริง | T0 (คำตอบผู้ใช้ 2026-12-23) ข้อ 3 |
+| C-23 | ลำดับงาน | ทำ License/Cleanup/Branding/Compose (T1–T5) ก่อน S1.3; การลงมือแต่ละขั้นยังต้องขออนุมัติแยก | T0 (คำตอบผู้ใช้ 2026-12-23) ข้อ 4 |
+| C-24 | ชื่อระบบและบริษัท | ชื่อระบบ **Rungsiyo POS**; ผู้ถือลิขสิทธิ์ส่วนที่เขียนเพิ่ม **บริษัท รังสิโย จำกัด** | คำตอบผู้ใช้ 2026-12-23 |
 
 > **หมายเหตุ:** C-05 ยุติความขัดแย้งที่ G13 §9.2 รายงานไว้ (Block-sale vs "ขายต่อได้เมื่อ Internet ล่ม") — ตีความว่า "ขายต่อได้เมื่อ Internet ล่ม" ใช้เมื่อ Warehouse API ยังเข้าถึงได้ใน LAN (C-06) ส่วนกรณี Warehouse เข้าถึงไม่ได้ = Block
 
@@ -161,7 +166,7 @@
 | P-08 | **ระยะเวลาเก็บ Audit/Log** | retention, ใครอ่านได้ | Business Owner / IT | |
 | P-09 | **นโยบาย Admin Override** | ผู้ดูแลแก้สถานะบิลที่ค้าง (UNKNOWN outcome) ได้หรือไม่ ภายใต้เงื่อนไขอะไร | Business Owner + Accounting | |
 | P-10 | **เกณฑ์ Cache เก่า / ค่า TTL / timeout** | ตัวเลขใน WAC เป็นค่าตั้งต้นที่เสนอ | Warehouse Team + POS Dev | ใช้ค่าตั้งต้นที่เสนอ |
-| P-11 | **ขอบเขต REMOVE เพิ่มเติม** | รายการใน G13 §12 ที่ **ยังไม่ได้รับอนุมัติ**: `updater`/docker.sock, cloudflared, External API/MCP/Orders/Integrations, Stripe/Square, UPI, FX, loyalty, customer PWA, WhatsApp, announcements, email reports, es locale, Windows Store/CasaOS/deb/desktop | Business Owner | **ห้ามลบ** จนกว่าจะอนุมัติ (C-12) |
+| P-11 | **ขอบเขต REMOVE เพิ่มเติม** | ตัดสินครบแล้ว 2026-12-23 → C-20, C-21 | Business Owner | ปิดแล้ว |
 | P-12 | **Docker Desktop licensing** | บริษัทใช้ Docker Desktop บน Windows ได้ตามเงื่อนไขหรือไม่ (หรือใช้ Docker Engine ใน WSL2) | IT/Infra | เลือกวิธีรัน Docker ไม่ได้ |
 
 ---

@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CircleDollarSign, Download, ShoppingBag, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -14,7 +13,7 @@ import { useDueSummary, useTopDueCustomers } from "@/hooks/useCustomers";
 import { useShopSettings } from "@/hooks/useShopSettings";
 import { useMe } from "@/hooks/useAuth";
 import { api } from "@/lib/api";
-import { can, isFranchisor } from "@/lib/perm";
+import { can } from "@/lib/perm";
 import { formatMoney, currencySymbolOf } from "@/lib/format";
 import { useTranslation } from "@/components/I18nProvider";
 import { orderStatusLabel } from "@/lib/enumLabels";
@@ -26,7 +25,6 @@ const SalesCharts = dynamic(() => import("@/components/SalesCharts").then((m) =>
 const pct = (cur?: number, prev?: number) => (cur == null || prev == null || prev === 0 ? null : Math.round(((cur - prev) / prev) * 1000) / 10);
 
 export default function DashboardPage() {
-  const router = useRouter();
   const { t, language } = useTranslation();
   const locale = language === "es" ? "es-ES" : "en-US";
   const { data: me } = useMe();
@@ -39,11 +37,6 @@ export default function DashboardPage() {
   const { data: topDue } = useTopDueCustomers(5);
   const wantsOrders = can(me, "orders");
   const { data: orders } = useQuery({ queryKey: ["orders", "open"], queryFn: () => api.get<Order[]>("/orders?status=NEW,PACKING,READY"), enabled: wantsOrders, refetchInterval: 15_000, refetchOnWindowFocus: true });
-
-  // Franchisor accounts only have the consolidated hub views.
-  useEffect(() => {
-    if (isFranchisor(me)) router.replace("/branches");
-  }, [me, router]);
 
   const sym = currencySymbolOf(shop);
   const money = (n: number) => formatMoney(n, sym);

@@ -59,15 +59,6 @@ async function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Session ended — sign in again' });
   }
 
-  // A franchisor is a read-only hub viewer: only the consolidated hub views
-  // and their own session endpoints — never this shop's customers, bills or
-  // settings, and never any write.
-  if (user.role === 'franchisor') {
-    const allowed = req.baseUrl === '/api/hub' || req.baseUrl === '/api/auth';
-    const isRead = ['GET', 'HEAD'].includes(req.method) || req.path === '/logout';
-    if (!allowed || !isRead) return res.status(403).json({ error: 'Franchisor accounts are read-only and limited to the hub views' });
-  }
-
   req.user = {
     id: user.id,
     name: user.name,
@@ -83,8 +74,8 @@ async function requireAuth(req, res, next) {
 // cookie is present, else null. Unlike requireAuth it never responds — for
 // endpoints that serve BOTH logged-in and anonymous callers different data
 // (e.g. GET /api/settings hides tax identifiers from anonymous LAN clients).
-// A session counts only while its account is still active, not a franchisor
-// viewer, and on the same tokenVersion — the same rules requireAuth enforces.
+// A session counts only while its account is still active
+// and on the same tokenVersion — the same rules requireAuth enforces.
 async function readSession(req) {
   const token = req.cookies?.[TOKEN_COOKIE];
   if (!token) return null;
@@ -95,7 +86,7 @@ async function readSession(req) {
     return null;
   }
   const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-  if (!user || !user.active || user.role === 'franchisor' || (payload.tv ?? 0) !== user.tokenVersion) return null;
+  if (!user || !user.active || (payload.tv ?? 0) !== user.tokenVersion) return null;
   return payload;
 }
 
@@ -107,13 +98,11 @@ function requireAdmin(req, res, next) {
 }
 
 // Granular rights for non-admins (see User.permissions). Admins pass every
-// check; a franchisor is read-only everywhere and so only ever passes
-// 'reports'. Usage: router.post('/x', requirePerm('returns'), handler).
+// check. Usage: router.post('/x', requirePerm('returns'), handler).
 const PERMISSIONS = ['discount', 'returns', 'reports', 'inventory', 'customers', 'orders', 'purchasing'];
 function hasPerm(user, perm) {
   if (!user) return false;
   if (user.role === 'admin') return true;
-  if (user.role === 'franchisor') return perm === 'reports';
   return user.permissions.includes(perm);
 }
 function requirePerm(perm) {

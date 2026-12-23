@@ -1,4 +1,4 @@
-export type Role = "admin" | "cashier" | "franchisor";
+export type Role = "admin" | "cashier";
 
 export type Permission = "discount" | "returns" | "reports" | "inventory" | "customers" | "orders" | "purchasing";
 
@@ -26,7 +26,6 @@ export interface ShopSettings {
   currencySymbol: string;
   gstEnabled: boolean;
   gstNumber: string | null;
-  panNumber: string | null;
   defaultTaxRate: number;
   loyaltyEnabled: boolean;
   pointsPerUnit: number;
@@ -51,7 +50,6 @@ export interface ShopSettings {
   fxRates: string | null;
   reportEmail: string | null;
   reportFrequency: "off" | "daily" | "weekly";
-  syncRole: "none" | "branch" | "hub";
 }
 
 export interface Product {
@@ -62,7 +60,6 @@ export interface Product {
   sku: string | null;
   name: string;
   category: string | null;
-  hsn: string | null;
   unit: string | null;
   purchasePrice: number;
   sellingPrice: number;

@@ -7,7 +7,6 @@ const { qtySchema } = require('./qty');
 const { hasPerm } = require('../middleware/auth');
 const { parseRates } = require('./fx');
 const terminal = require('./terminal');
-const verifactu = require('./verifactu/service');
 
 const { getSettings } = require('./settings');
 const { lacksStock, quantityByProduct } = require('./stock');
@@ -305,7 +304,6 @@ async function persistReturns(tx, { returnRecords, refundValue, refundMode, invo
       },
       include: { items: true },
     });
-    await verifactu.recordReturn(tx, settings, createdReturn, rr.originalItems);
   }
 }
 
@@ -486,10 +484,6 @@ async function performCheckoutOnce(body, ctx = {}) {
         },
         include: { items: true },
       });
-
-      // Spain VERI*FACTU: the sale's fiscal record is written in this same transaction, so a bill is never issued
-      // without it (and a failure to produce it rolls the whole bill back).
-      await verifactu.recordSale(tx, settings, created);
 
       await recordSerialMovements(tx, { serialPlan, returnSerials, lines, created, invoiceNumber });
 

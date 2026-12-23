@@ -39,7 +39,7 @@ import { GlobalSearch } from "@/components/GlobalSearch";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { useUpdateStatus } from "@/hooks/useUpdate";
-import { can, isAdmin, isFranchisor } from "@/lib/perm";
+import { can, isAdmin } from "@/lib/perm";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useTranslation } from "@/components/I18nProvider";
 import { roleLabel } from "@/lib/enumLabels";
@@ -47,22 +47,20 @@ import type { TranslationKey } from "@/lib/i18n";
 import type { Permission } from "@/lib/types";
 import { currencySymbolOf } from "@/lib/format";
 
-type NavItem = { href: string; labelKey: TranslationKey; shortKey?: TranslationKey; icon: typeof LayoutDashboard; adminOnly?: boolean; perm?: Permission; hubOnly?: boolean; staffOnly?: boolean; primary?: boolean; serialOnly?: boolean };
+type NavItem = { href: string; labelKey: TranslationKey; shortKey?: TranslationKey; icon: typeof LayoutDashboard; adminOnly?: boolean; perm?: Permission; primary?: boolean; serialOnly?: boolean };
 
-// staffOnly = hidden from read-only franchisor accounts (they get Reports +
-// Branches only). perm = needs that granular right (admins always pass).
+// perm = needs that granular right (admins always pass).
 const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, staffOnly: true, primary: true },
-  { href: "/pos", labelKey: "nav.pos", shortKey: "nav.posShort", icon: ScanBarcode, staffOnly: true, primary: true },
+  { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, primary: true },
+  { href: "/pos", labelKey: "nav.pos", shortKey: "nav.posShort", icon: ScanBarcode, primary: true },
   { href: "/orders", labelKey: "nav.orders", shortKey: "nav.ordersShort", icon: ShoppingBag, perm: "orders", primary: true },
-  { href: "/inventory", labelKey: "nav.inventory", icon: Package, staffOnly: true, primary: true },
+  { href: "/inventory", labelKey: "nav.inventory", icon: Package, primary: true },
   { href: "/purchasing", labelKey: "nav.purchasing", icon: Truck, perm: "purchasing" },
-  { href: "/customers", labelKey: "nav.customers", icon: Users, staffOnly: true },
-  { href: "/sales", labelKey: "nav.sales", icon: ReceiptText, staffOnly: true },
-  { href: "/warranty", labelKey: "nav.warranty", icon: ShieldCheck, staffOnly: true, serialOnly: true },
+  { href: "/customers", labelKey: "nav.customers", icon: Users },
+  { href: "/sales", labelKey: "nav.sales", icon: ReceiptText },
+  { href: "/warranty", labelKey: "nav.warranty", icon: ShieldCheck, serialOnly: true },
   { href: "/reports", labelKey: "nav.reports", icon: BarChart3, perm: "reports" },
   { href: "/team", labelKey: "nav.team", icon: UserCog, adminOnly: true },
-  { href: "/branches", labelKey: "nav.branches", icon: Network, hubOnly: true },
   { href: "/settings", labelKey: "nav.settings", icon: Settings, adminOnly: true },
 ];
 
@@ -104,13 +102,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const isHub = shop?.syncRole === "hub";
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (!me) return false;
     if (item.serialOnly && !shop?.serialTracking) return false;
-    if (item.hubOnly) return isHub && (isAdmin(me) || isFranchisor(me));
     if (item.adminOnly) return isAdmin(me);
-    if (item.staffOnly) return me.role !== "franchisor";
     if (item.perm) return can(me, item.perm);
     return true;
   });

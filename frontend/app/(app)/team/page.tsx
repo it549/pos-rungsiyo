@@ -48,12 +48,12 @@ export default function TeamPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <Badge tone={u.role === "admin" ? "brand" : u.role === "franchisor" ? "warn" : "neutral"}>{roleLabel(t, u.role)}</Badge>
+                <Badge tone={u.role === "admin" ? "brand" : "neutral"}>{roleLabel(t, u.role)}</Badge>
                 {!u.active && <Badge tone="bad">{t("team.badgeDisabled")}</Badge>}
                 {u.role === "cashier" && u.permissions.length === 0 && <Badge>{t("team.badgeSellOnly")}</Badge>}
                 {u.role === "cashier" && u.maxDiscountPercent != null && <Badge tone="warn">{t("team.badgeDiscount", { percent: u.maxDiscountPercent })}</Badge>}
               </div>
-              <p className="mt-auto text-xs text-foreground-muted">{u.role === "admin" ? t("team.fullAccess") : u.role === "franchisor" ? t("team.franchisorAccess") : t(u.permissions.length === 1 ? "team.extraPermissionOne" : "team.extraPermissionMany", { count: u.permissions.length })}</p>
+              <p className="mt-auto text-xs text-foreground-muted">{u.role === "admin" ? t("team.fullAccess") : t(u.permissions.length === 1 ? "team.extraPermissionOne" : "team.extraPermissionMany", { count: u.permissions.length })}</p>
             </button>
           </li>
         ))}
@@ -108,7 +108,6 @@ function MemberDrawer({ user, isSelf, onClose }: { user: AuthUser | null; isSelf
           <select value={role} disabled={isSelf} onChange={(e) => setRole(e.target.value as Role)} className="rounded-lg border border-border bg-surface px-3 py-2.5 text-sm">
             <option value="cashier">{t("team.roleCashier")}</option>
             <option value="admin">{t("team.roleAdmin")}</option>
-            <option value="franchisor">{t("team.roleFranchisor")}</option>
           </select>
         </label>
         {role === "cashier" && (

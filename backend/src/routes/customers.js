@@ -13,7 +13,7 @@ const customerSchema = z.object({
   name: z.string().trim().min(1).max(160),
   phone: z.string().trim().min(3).max(30),
   email: z.string().trim().max(200).optional().or(z.literal('')),
-  gstin: z.string().trim().toUpperCase().regex(/^[0-9A-Z]{15}$/, 'GSTIN must be 15 characters').optional().or(z.literal('')),
+  gstin: z.string().trim().toUpperCase().max(20).optional().or(z.literal('')),
 });
 
 // GET /api/customers?q=search

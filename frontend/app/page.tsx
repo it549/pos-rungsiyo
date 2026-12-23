@@ -40,11 +40,6 @@ const FEATURES = [
     body: "There's no cloud account and nothing to sync. Sales and customer data live in a local database on hardware you control.",
   },
   {
-    icon: Receipt,
-    title: "GST-ready billing for India",
-    body: "GST-inclusive MRP pricing, per-product HSN/SAC codes, and CGST/SGST breakup on every printed or PDF receipt.",
-  },
-  {
     icon: ScanBarcode,
     title: "Barcode scanning & labels",
     body: "Scan-to-checkout with a USB barcode scanner, plus a built-in generator for printing labels on items that don't have one yet.",
@@ -81,10 +76,6 @@ const FAQS = [
   {
     q: "Is open-source POS software safe for handling sales and customer data?",
     a: "Your data never leaves your premises unless you choose to host it elsewhere yourself. Because the code is open source, you (or anyone) can audit exactly how it handles passwords, pricing, and customer records, rather than trusting a closed-source cloud vendor.",
-  },
-  {
-    q: "Does nodedr-pos support GST billing for Indian retailers?",
-    a: "Yes. Pricing is GST-inclusive by default, matching India's Legal Metrology MRP rules, with per-product HSN/SAC codes and a CGST/SGST breakup shown on every receipt.",
   },
   {
     q: "What do I need to run this free POS system?",

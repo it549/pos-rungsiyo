@@ -12,7 +12,6 @@ export const queryKeys = {
   apiKeys: ["api-keys"],
   announcements: ["announcements"],
   users: ["users"],
-  hub: ["hub"],
   updateStatus: ["update-status"],
   syncConfig: ["sync-config"],
   suppliers: ["suppliers"],

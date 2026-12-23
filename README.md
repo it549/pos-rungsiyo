@@ -1,3 +1,8 @@
+> **Rungsiyo POS** is a modified version of NodeDR POS, maintained for internal
+> use by บริษัท รังสิโย จำกัด under AGPL-3.0. It is not the original software and
+> is not endorsed by its authors. See [`NOTICE.md`](NOTICE.md). The rest of this
+> README still describes the original project.
+
 <p align="center">
   <img src="docs/logo.png" alt="NodeDR POS logo" width="160">
 </p>

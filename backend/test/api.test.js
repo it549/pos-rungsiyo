@@ -175,14 +175,14 @@ async function rawUpload(url, body, contentType = 'application/octet-stream') {
 
 test('bulk import: preview, errors, duplicates, serials, commit, xlsx', async () => {
   const csv = [
-    'Name,Barcode,SKU,Category,HSN,Unit,Purchase Price,Selling Price,Tax Rate,Stock,Track Serial,Warranty Months,Serials,Supplier',
-    'Cola 1L,8900000000011,COLA-1,Drinks,2202,PCS,30,45,12,50,,,,Acme Dist',
-    'Cola 1L,8900000000011,,Drinks,,PCS,30,45,12,5,,,,',            // duplicate barcode (earlier row)
-    ',,,,,,,10,,,,,,',                                               // missing name
-    'Bad Price,,,,,,,abc,,,,,,',                                     // bad number
-    'Loose Rice,,,Grocery,1006,KGS,70,95,5,40.5,,,,',                // no barcode -> generated, fractional stock
-    'Phone Z,PHZ-1,,Mobiles,8517,PCS,9000,12000,18,,yes,12,490154203237518; 356938035643809,Acme Dist',  // IMEIs belong at the sale, not in the import
-    'Phone Y,PHY-1,,Mobiles,8517,PCS,9000,12000,18,2,yes,12,,Acme Dist',
+    'Name,Barcode,SKU,Category,Unit,Purchase Price,Selling Price,Tax Rate,Stock,Track Serial,Warranty Months,Serials,Supplier',
+    'Cola 1L,8900000000011,COLA-1,Drinks,PCS,30,45,12,50,,,,Acme Dist',
+    'Cola 1L,8900000000011,,Drinks,PCS,30,45,12,5,,,,',            // duplicate barcode (earlier row)
+    ',,,,,,10,,,,,,',                                               // missing name
+    'Bad Price,,,,,,abc,,,,,,',                                     // bad number
+    'Loose Rice,,,Grocery,KGS,70,95,5,40.5,,,,',                // no barcode -> generated, fractional stock
+    'Phone Z,PHZ-1,,Mobiles,PCS,9000,12000,18,,yes,12,490154203237518; 356938035643809,Acme Dist',  // IMEIs belong at the sale, not in the import
+    'Phone Y,PHY-1,,Mobiles,PCS,9000,12000,18,2,yes,12,,Acme Dist',
   ].join('\n');
 
   const prev = await admin.raw('/api/products/import?format=csv&dry_run=1', csv, 'text/csv');
@@ -282,7 +282,7 @@ test('shifts: open, cash sale, close with variance', async () => {
   assert.equal((await admin.get('/api/shifts/current')).data, null);
 });
 
-test('reports: margins, categories, heatmap, GSTR-1 and tax summary', async () => {
+test('reports: margins, categories, heatmap, tax summary', async () => {
   const o = await admin.get('/api/reports/overview');
   assert.equal(o.status, 200, JSON.stringify(o.data));
   assert.ok(o.data.totals.bills >= 5);
@@ -291,14 +291,7 @@ test('reports: margins, categories, heatmap, GSTR-1 and tax summary', async () =
   assert.equal(o.data.heatmap.length, 7);
   assert.equal(o.data.heatmap[0].length, 24);
   assert.ok((await admin.get('/api/reports/compare?period=week')).data.current.bills >= 1);
-  const month = new Date().toISOString().slice(0, 7);
-  const g = await admin.get(`/api/reports/gstr1?month=${month}`);
-  assert.equal(g.status, 200);
-  assert.ok(g.data.hsn.length > 0);
-  const csv = await admin.get(`/api/reports/gstr1.csv?month=${month}&section=hsn`);
-  assert.match(csv.data.toString(), /^HSN,UQC/);
   assert.match((await admin.get('/api/reports/tax-summary.csv')).data.toString(), /^Tax rate/);
-  assert.equal((await admin.get('/api/reports/gstr1?month=bad')).status, 400);
 });
 
 test('purchasing: suppliers, reorder suggestion, PO receive updates stock + cost', async () => {
@@ -409,27 +402,6 @@ test('UPI uri, FX rates + multi-currency sale, label ZPL', async () => {
   assert.match(zpl.data.toString(), /\^XA[\s\S]*\^PQ2[\s\S]*\^XZ/);
 });
 
-test('branch <-> hub sync (encrypted), transfer applies once', async () => {
-  const sync = require('../src/lib/sync');
-  // Hub role on this instance; create a branch and push a sealed snapshot.
-  assert.equal((await admin.put('/api/sync', { role: 'hub', confirmPassword: PW })).status, 200);
-  const br = await admin.post('/api/hub/branches', { code: 'B2', name: 'Branch Two', confirmPassword: PW });
-  assert.equal(br.status, 201, JSON.stringify(br.data));
-  const secret = br.data.secret;
-  const ingest = async (msg, secretUsed = secret) => {
-    const r = await fetch(`${srv.base}/api/hub/ingest`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-branch': 'B2' }, body: JSON.stringify({ d: sync.seal(secretUsed, msg) }) });
-    return { status: r.status, reply: r.ok ? sync.open(secretUsed, (await r.json()).d) : null };
-  };
-  const day = new Date().toISOString().slice(0, 10);
-  const first = await ingest({ ts: Date.now(), stock: [{ barcode: 'T-1', name: 'Widget', category: 'X', stock: 12, price: 5 }], days: [{ day, revenue: 250, tax: 10, cost: 100, count: 4 }], acks: [] });
-  assert.equal(first.status, 200);
-  assert.equal((await ingest({ ts: Date.now(), stock: [], days: [] }, 'wrong-secret-wrong-secret')).status, 401);
-  assert.equal((await ingest({ ts: Date.now() - 3600000, stock: [], days: [] })).status, 401, 'stale message rejected');
-  const ov = await admin.get('/api/hub/overview');
-  assert.equal(ov.data.branches.find((b) => b.code === 'B2').today.revenue, 250);
-  assert.equal((await admin.get('/api/hub/inventory?q=Widget')).data[0].branches[br.data.id], 12);
-});
-
 // ---------------------------------------------------------------------------
 // Security regressions (from the security audit pass)
 // ---------------------------------------------------------------------------
@@ -457,17 +429,6 @@ test('security: API keys only reach SKU-linked products', async () => {
   assert.equal((await api.get(`/api/external/products/${rice.barcode}`, hdr)).status, 404);
   assert.equal((await api.post('/api/external/bills', { externalRef: 'probe-1', items: [{ barcode: rice.barcode, quantity: 1 }] }, hdr)).status, 404);
   assert.equal((await api.post('/api/external/orders', { externalId: 'probe-o', items: [{ barcode: rice.barcode, quantity: 1 }] }, hdr)).status, 404);
-});
-
-test('security: franchisor is limited to the hub views and read-only', async () => {
-  await admin.post('/api/auth/users', { name: 'Fran', email: 'f@example.com', password: 'franchise-pass-1', role: 'franchisor', confirmPassword: PW });
-  const f = client(srv.base);
-  assert.equal((await f.post('/api/auth/login', { email: 'f@example.com', password: 'franchise-pass-1' })).status, 200);
-  assert.equal((await f.get('/api/hub/overview')).status, 200);
-  for (const path of ['/api/customers', '/api/invoices', '/api/products', '/api/orders', '/api/reports/overview', '/api/shifts/current']) {
-    assert.equal((await f.get(path)).status, 403, path);
-  }
-  assert.equal((await f.post('/api/hub/transfers', { fromBranchId: 1, toBranchId: 2, items: [] })).status, 403);
 });
 
 test('security: concurrent hand-over bills and takes stock exactly once', async () => {

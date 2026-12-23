@@ -13,7 +13,6 @@ const customerRoutes = require('./routes/customers');
 const invoiceRoutes = require('./routes/invoices');
 const returnRoutes = require('./routes/returns');
 const printRoutes = require('./routes/print');
-const mastersRoutes = require('./routes/masters');
 const apiKeyRoutes = require('./routes/apiKeys');
 const updateRoutes = require('./routes/update');
 const externalRoutes = require('./routes/external');
@@ -24,16 +23,12 @@ const shiftRoutes = require('./routes/shifts');
 const paymentRoutes = require('./routes/payments');
 const reportRoutes = require('./routes/reports');
 const integrationRoutes = require('./routes/integrations');
-const hubRoutes = require('./routes/hub');
-const { startSync } = require('./lib/sync');
 const orderRoutes = require('./routes/orders');
 const displayRoutes = require('./routes/display');
 const announcementRoutes = require('./routes/announcements');
 const purchasingRoutes = require('./routes/purchasing');
 const emailReportRoutes = require('./routes/emailReports');
 const { startScheduler } = require('./lib/scheduler');
-const { startSubmitter } = require('./lib/verifactu/service');
-const verifactuRoutes = require('./routes/verifactu');
 const { requireApiKey } = require('./middleware/apiKeyAuth');
 const { handleMcp } = require('./mcp/http');
 
@@ -102,7 +97,6 @@ app.use('/api/customers', customerRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/returns', returnRoutes);
 app.use('/api/print', printRoutes);
-app.use('/api/masters', mastersRoutes);
 app.use('/api/api-keys', apiKeyRoutes);
 app.use('/api/external', externalRoutes);
 app.use('/api/warranty', warrantyRoutes);
@@ -114,14 +108,10 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/email-reports', emailReportRoutes);
 app.use('/api/purchasing', purchasingRoutes);
 app.use('/api/orders', orderRoutes);
-app.use('/api/hub', hubRoutes.ingest);
-app.use('/api/hub', hubRoutes.views);
-app.use('/api/sync', hubRoutes.cfg);
 app.use('/api/integrations', integrationRoutes.admin);
 app.use('/api/webhooks', integrationRoutes.hook);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/display', displayRoutes);
-app.use('/api/verifactu', verifactuRoutes);
 
 // MCP over Streamable HTTP — authenticated with an API key (Bearer), tools
 // limited to that key's scopes. Same rate budget as the External API.
@@ -181,7 +171,5 @@ const listenArgs = process.env.HOST ? [PORT, process.env.HOST] : [PORT];
 app.listen(...listenArgs, () => {
   console.log(`nodedr-pos backend listening on ${process.env.HOST || '0.0.0.0'}:${PORT}`);
   startScheduler();
-  startSubmitter();
-  startSync();
   ensureFirewallRules();
 });

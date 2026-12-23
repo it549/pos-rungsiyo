@@ -11,7 +11,7 @@ model User {
   name      String
   email     String   @unique
   password  String
-  role      String   @default("admin") // "admin" | "cashier" | "franchisor" (read-only, hub)
+  role      String   @default("admin") // "admin" | "cashier"
   active    Boolean  @default(true)
   // Granular rights for non-admins, comma separated: discount,returns,reports,
   // inventory,customers,orders. Admins implicitly have everything.
@@ -40,7 +40,6 @@ model ShopSettings {
   // Tax / GST
   gstEnabled     Boolean  @default(false)
   gstNumber      String?
-  panNumber      String?
   defaultTaxRate Float    @default(0)
   // Loyalty
   loyaltyEnabled Boolean  @default(false)
@@ -96,26 +95,6 @@ model ShopSettings {
   reportFrequency String  @default("off") // off | daily | weekly
   reportLastSentAt DateTime?
   smtpConfigEnc  String?
-  // Optional self-hosted sync (see lib/sync.js): this instance is standalone,
-  // a branch that reports to a hub, or the hub that consolidates branches.
-  syncRole       String   @default("none") // none | branch | hub
-  syncHubUrl     String?
-  syncBranchCode String?
-  syncSecretEnc  String?
-  syncLastAt     DateTime?
-  // Spain VERI*FACTU (see lib/verifactu/service.js and docs/verifactu.md). Implemented, not certified.
-  // The certificate (.p12) and its password are AES-GCM encrypted (lib/secretBox.js).
-  vfEnabled       Boolean   @default(false)
-  vfEnvironment   String    @default("TEST") // TEST | PRODUCTION — separate chains
-  vfNif           String? // the shop's NIF/CIF (9 characters)
-  vfSeries        String    @default("T1")
-  vfNextNumber    Int       @default(1)
-  vfNextRefundNumber Int    @default(1)
-  vfInstallation  String?
-  vfCertEnc       String?
-  vfCertPassEnc   String?
-  vfCertSubject   String?
-  vfCertExpires   DateTime?
 }
 
 model Product {
@@ -129,7 +108,6 @@ model Product {
   sku           String?       @unique
   name          String
   category      String?
-  hsn           String?
   unit          String? // UQC code, e.g. "PCS", "KGS" — see frontend/lib/masters.ts UQC_UNITS
   purchasePrice Float
   sellingPrice  Float
@@ -364,32 +342,6 @@ model ApiKey {
   createdAt     DateTime  @default(now())
 }
 
-model TaxCode {
-  id          Int     @id @default(autoincrement())
-  type        String // "HSN" | "SAC"
-  code        String
-  description String
-  gstRate     Float?
-
-  @@unique([type, code])
-}
-
-model PinCode {
-  pincode  String  @id
-  area     String?
-  district String?
-  state    String?
-}
-
-model IfscCode {
-  ifsc     String  @id
-  bank     String?
-  branch   String?
-  address  String?
-  district String?
-  state    String?
-}
-
 model Supplier {
   id        Int      @id @default(autoincrement())
   name      String
@@ -519,105 +471,3 @@ model Integration {
   createdAt   DateTime  @default(now())
 }
 
-// ---- Hub side of branch sync (syncRole = "hub") ----
-model Branch {
-  id         Int       @id @default(autoincrement())
-  code       String    @unique
-  name       String
-  secretEnc  String
-  lastSyncAt DateTime?
-  createdAt  DateTime  @default(now())
-  stock      BranchStock[]
-  days       BranchDay[]
-}
-
-model BranchStock {
-  branchId  Int
-  barcode   String
-  name      String
-  category  String?
-  stock     Float
-  price     Float
-  updatedAt DateTime @default(now())
-  branch    Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
-
-  @@id([branchId, barcode])
-}
-
-model BranchDay {
-  branchId Int
-  day      String // YYYY-MM-DD
-  revenue  Float
-  tax      Float
-  cost     Float
-  count    Int
-  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
-
-  @@id([branchId, day])
-}
-
-model Transfer {
-  id           Int      @id @default(autoincrement())
-  fromBranchId Int
-  toBranchId   Int
-  status       String   @default("PENDING") // PENDING | SHIPPED | RECEIVED
-  note         String?
-  createdAt    DateTime @default(now())
-  items        TransferItem[]
-}
-
-model TransferItem {
-  id         Int      @id @default(autoincrement())
-  transferId Int
-  barcode    String
-  name       String
-  quantity   Float
-  transfer   Transfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
-}
-
-// Branch side: transfers already applied locally, so a lost acknowledgement
-// can never apply the same stock movement twice.
-model AppliedTransfer {
-  transferId Int      @id
-  status     String // SHIPPED | RECEIVED
-  appliedAt  DateTime @default(now())
-}
-
-// Append-only, hash-chained fiscal log (Spain VERI*FACTU). SQLite triggers in migration
-// 20261022000000_verifactu refuse DELETE, any change to a record's identity/amounts/XML/hash, and any insert
-// that does not continue the chain. Only the submission outcome columns can change. invoiceId/returnId are
-// plain numbers, not foreign keys: the log must outlive the rows it describes.
-model VerifactuRecord {
-  id            Int       @id @default(autoincrement())
-  issuerNif     String
-  environment   String // TEST | PRODUCTION
-  seq           Int
-  type          String // ALTA
-  invoiceType   String // F2 | R5
-  invoiceNumber String
-  issueDate     String // dd-MM-yyyy, Europe/Madrid
-  taxTotalCents Int
-  totalCents    Int
-  generatedAt   String // FechaHoraHusoGenRegistro
-  previousHash  String?
-  hash          String
-  xml           String
-  qrUrl         String?
-  invoiceId     Int?
-  returnId      Int?
-  status        String    @default("PENDING") // PENDING | ACCEPTED | ACCEPTED_WITH_ERRORS | REJECTED | ERROR
-  attempts      Int       @default(0)
-  nextAttemptAt DateTime  @default(now())
-  csv           String?
-  errorCode     String?
-  errorText     String?
-  responseXml   String?
-  submittedAt   DateTime?
-  createdAt     DateTime  @default(now())
-
-  @@unique([issuerNif, environment, seq])
-  @@unique([issuerNif, environment, invoiceNumber])
-  @@index([invoiceId])
-  @@index([status, nextAttemptAt])
-  @@map("verifactu_records")
-}

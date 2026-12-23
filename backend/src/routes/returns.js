@@ -6,7 +6,6 @@ const { round2 } = require('../lib/pricing');
 const { notifyStockChange } = require('../lib/webhooks');
 const { normalizeSerial } = require('../lib/serials');
 const { qtySchema } = require('../lib/qty');
-const verifactu = require('../lib/verifactu/service');
 
 const { getSettings } = require('../lib/settings');
 const { httpError } = require('../lib/http');
@@ -111,9 +110,6 @@ router.post('/', requirePasswordConfirm, async (req, res) => {
         },
         include: { items: true },
       });
-
-      // Spain VERI*FACTU: a corrective invoice of the original sale, in this same transaction.
-      await verifactu.recordReturn(tx, await getSettings(tx), created, invoice.items);
 
       for (const l of returnLines) {
         for (const u of l.units) {

@@ -72,8 +72,6 @@ export function roleKey(role: string): TranslationKey | null {
       return "role.admin";
     case "cashier":
       return "role.cashier";
-    case "franchisor":
-      return "role.franchisor";
     default:
       return null;
   }

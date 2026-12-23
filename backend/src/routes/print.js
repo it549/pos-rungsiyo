@@ -8,7 +8,6 @@ const { buildReceiptEscPos, DRAWER_KICK } = require('../lib/escposReceipt');
 const { buildZpl, buildEpl } = require('../lib/labels');
 const { sendRaw, findPrinterInterface, probeCharDevices, PrinterNotFoundError } = require('../lib/escposUsb');
 
-const verifactu = require('../lib/verifactu/service');
 
 const { getSettings } = require('../lib/settings');
 const router = express.Router();
@@ -134,11 +133,11 @@ async function loadInvoiceAndShop(id) {
   const [invoice, shop] = await Promise.all([
     prisma.invoice.findUnique({
       where: { id },
-      include: { items: { include: { serials: { select: { serial: true, warrantyEndsAt: true } }, product: { select: { hsn: true } } } } },
+      include: { items: { include: { serials: { select: { serial: true, warrantyEndsAt: true } } } } },
     }),
     getSettings(),
   ]);
-  return { invoice: await verifactu.withQr(invoice), shop };
+  return { invoice, shop };
 }
 
 // GET /api/print/:invoiceId/receipt — a standalone, self-printing HTML page.

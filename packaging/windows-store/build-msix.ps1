@@ -88,6 +88,7 @@ if (-not $Repack) {
   foreach ($i in "package.json", "package-lock.json", "prisma.config.js") { Copy-Item (Join-Path $BackendSrc $i) $BackendWork }
   Copy-Item (Join-Path $BackendSrc "prisma") (Join-Path $BackendWork "prisma") -Recurse
   Copy-Item (Join-Path $BackendSrc "src") (Join-Path $BackendWork "src") -Recurse
+  Copy-Item (Join-Path $BackendSrc "assets") (Join-Path $BackendWork "assets") -Recurse
   Push-Location $BackendWork
   try {
     Run npm @("ci", "--no-audit", "--no-fund")
@@ -120,7 +121,7 @@ if (-not $Repack) {
   foreach ($d in "node_modules\better-sqlite3\deps", "node_modules\better-sqlite3\src") { $p = Join-Path $BackendWork $d; if (Test-Path $p) { Remove-Item $p -Recurse -Force } }
   $bkDest = Join-Path $Res "backend"
   New-Item -ItemType Directory -Force -Path $bkDest | Out-Null
-  foreach ($i in "package.json", "src", "node_modules") { Copy-Item (Join-Path $BackendWork $i) $bkDest -Recurse }
+  foreach ($i in "package.json", "src", "assets", "node_modules") { Copy-Item (Join-Path $BackendWork $i) $bkDest -Recurse }
   New-Item -ItemType Directory -Force -Path (Join-Path $bkDest "prisma") | Out-Null
   Copy-Item (Join-Path $BackendWork "prisma\migrations") (Join-Path $bkDest "prisma\migrations") -Recurse
   Copy-Item (Join-Path $BackendWork "prisma\schema.prisma") (Join-Path $bkDest "prisma")

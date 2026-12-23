@@ -28,7 +28,6 @@ const fields = {
   currencyCode: z.enum(Object.keys(CURRENCIES)),
   gstEnabled: z.boolean(),
   gstNumber: z.string().trim().max(20).optional().or(z.literal('')),
-  panNumber: z.string().trim().max(10).optional().or(z.literal('')),
   defaultTaxRate: z.number().min(0).max(100),
   loyaltyEnabled: z.boolean(),
   pointsPerUnit: z.number().min(0).max(1000),
@@ -92,7 +91,7 @@ router.get('/currencies', (req, res) => {
 // Columns that hold encrypted third-party credentials or sync secrets are
 // NEVER sent to any client — not even an admin's browser needs them back
 // (the Settings tabs show "stored" instead).
-const SECRET_COLUMNS = ['terminalConfigEnc', 'smtpConfigEnc', 'syncSecretEnc', 'vfCertEnc', 'vfCertPassEnc'];
+const SECRET_COLUMNS = ['terminalConfigEnc', 'smtpConfigEnc'];
 // What an anonymous caller (login / onboarding / QR-menu screens) may see.
 const PUBLIC_COLUMNS = ['id', 'shopName', 'legalName', 'address1', 'address2', 'city', 'state', 'phone', 'currencyCode', 'currencySymbol', 'receiptFooter', 'loyaltyEnabled', 'invoiceLayout', 'gstEnabled', 'showGst'];
 

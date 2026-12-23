@@ -2,10 +2,10 @@
 // document: business + bill-to header, itemised table, tax breakup, payment
 // QR, serial/warranty table, terms and signature blocks.
 const PDFDocument = require('pdfkit');
+const { usePdfFonts, FONT, FONT_BOLD } = require('./pdfFonts');
 const QRCode = require('qrcode');
 const { readSignature } = require('./signatures');
 const { buildUpiUri } = require('./upi');
-const { drawQrPdf } = require('./verifactu/qr');
 
 const { formatMoney } = require('./format');
 const { usesSpanishInvoices } = require('./region');
@@ -40,7 +40,6 @@ function amountInWords(amount) {
 const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
 async function buildInvoicePdf({ shop, invoice }) {
-  const es = usesSpanishInvoices(shop); // Spain: IVA wording, the NIF and a simplified-invoice title instead of India's GST
   const sym = shop.currencySymbol || 'Rs.';
   // Core fonts have no ₹ glyph; the app's symbol for INR is already "Rs.".
   const money = (n) => formatMoney(sym, n);
@@ -57,6 +56,7 @@ async function buildInvoicePdf({ shop, invoice }) {
 
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 40, info: { Title: `Invoice ${invoice.invoiceNumber}`, Author: shop.shopName } });
+    usePdfFonts(doc);
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -68,20 +68,18 @@ async function buildInvoicePdf({ shop, invoice }) {
     const bottomLimit = () => doc.page.height - doc.page.margins.bottom - 20;
 
     // ---- header ----
-    doc.font('Helvetica-Bold').fontSize(18).fillColor(GREEN).text(shop.shopName, L, 40, { width: W * 0.6 });
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED);
+    doc.font(FONT_BOLD).fontSize(18).fillColor(GREEN).text(shop.shopName, L, 40, { width: W * 0.6 });
+    doc.font(FONT).fontSize(9).fillColor(MUTED);
     if (shop.legalName) doc.text(shop.legalName, { width: W * 0.6 });
     const addr = [shop.address1, shop.address2, shop.city, shop.state, shop.pincode].filter(Boolean).join(', ');
     if (addr) doc.text(addr, { width: W * 0.6 });
     const contact = [shop.phone && `Ph: ${shop.phone}`, shop.email].filter(Boolean).join('  |  ');
     if (contact) doc.text(contact, { width: W * 0.6 });
-    if (es && shop.vfNif) doc.text(`NIF: ${shop.vfNif}`, { width: W * 0.6 });
-    else if (shop.gstEnabled && shop.gstNumber) doc.text(`GSTIN: ${shop.gstNumber}`, { width: W * 0.6 });
-    if (shop.panNumber) doc.text(`PAN: ${shop.panNumber}`, { width: W * 0.6 });
+    if (shop.gstEnabled && shop.gstNumber) doc.text(`Tax ID: ${shop.gstNumber}`, { width: W * 0.6 });
     const leftEnd = doc.y;
 
-    doc.font('Helvetica-Bold').fontSize(20).fillColor('#17251d').text(es ? 'FACTURA SIMPLIFICADA' : shop.gstEnabled ? 'TAX INVOICE' : 'INVOICE', L + W * 0.6, 40, { width: W * 0.4, align: 'right' });
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED);
+    doc.font(FONT_BOLD).fontSize(20).fillColor('#17251d').text(shop.gstEnabled ? 'TAX INVOICE' : 'INVOICE', L + W * 0.6, 40, { width: W * 0.4, align: 'right' });
+    doc.font(FONT).fontSize(9).fillColor(MUTED);
     doc.text(`No: ${invoice.invoiceNumber}`, L + W * 0.6, 66, { width: W * 0.4, align: 'right' });
     doc.text(`Date: ${fmtDate(invoice.createdAt || Date.now())}`, { width: W * 0.4, align: 'right', continued: false });
     doc.text(`Payment: ${invoice.paymentMethod}`, L + W * 0.6, doc.y, { width: W * 0.4, align: 'right' });
@@ -91,25 +89,24 @@ async function buildInvoicePdf({ shop, invoice }) {
     y += 10;
 
     // ---- bill to ----
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED).text('BILL TO', L, y);
-    doc.font('Helvetica-Bold').fontSize(11).fillColor('#17251d').text(invoice.customerName || 'Walk-in Customer', L, y + 12);
-    doc.font('Helvetica').fontSize(9).fillColor(MUTED);
+    doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('BILL TO', L, y);
+    doc.font(FONT_BOLD).fontSize(11).fillColor('#17251d').text(invoice.customerName || 'Walk-in Customer', L, y + 12);
+    doc.font(FONT).fontSize(9).fillColor(MUTED);
     if (invoice.customerPhone) doc.text(`Ph: ${invoice.customerPhone}`, L);
     y = doc.y + 14;
 
     // ---- items table ----
     const cols = [
       { k: 'n', label: '#', w: 22, align: 'left' },
-      { k: 'name', label: 'Item', w: W - 22 - 62 - 48 - 70 - 48 - 80, align: 'left' },
-      { k: 'hsn', label: 'HSN', w: 62, align: 'left' },
+      { k: 'name', label: 'Item', w: W - 22 - 48 - 70 - 48 - 80, align: 'left' },
       { k: 'qty', label: 'Qty', w: 48, align: 'right' },
       { k: 'rate', label: 'Rate', w: 70, align: 'right' },
-      { k: 'gst', label: es ? 'IVA' : 'GST', w: 48, align: 'right' },
+      { k: 'gst', label: 'VAT', w: 48, align: 'right' },
       { k: 'amt', label: 'Amount', w: 80, align: 'right' },
     ];
     const drawHeader = (yy) => {
       doc.rect(L, yy, W, 20).fill(GREEN);
-      doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#fff');
+      doc.font(FONT_BOLD).fontSize(8.5).fillColor('#fff');
       let x = L;
       for (const c of cols) {
         doc.text(c.label, x + 4, yy + 6, { width: c.w - 8, align: c.align });
@@ -121,9 +118,9 @@ async function buildInvoicePdf({ shop, invoice }) {
 
     invoice.items.forEach((it, i) => {
       const serialText = it.serials?.length ? `S/N: ${it.serials.map((s) => s.serial).join(', ')}` : '';
-      doc.font('Helvetica-Bold').fontSize(9);
+      doc.font(FONT_BOLD).fontSize(9);
       const nameH = doc.heightOfString(it.name, { width: cols[1].w - 8 });
-      doc.font('Helvetica').fontSize(7.5);
+      doc.font(FONT).fontSize(7.5);
       const serH = serialText ? doc.heightOfString(serialText, { width: cols[1].w - 8 }) : 0;
       const rowH = Math.max(nameH + serH + 10, 22);
       if (y + rowH > bottomLimit() - 160) {
@@ -132,7 +129,6 @@ async function buildInvoicePdf({ shop, invoice }) {
       }
       const cells = {
         n: String(i + 1),
-        hsn: it.product?.hsn || '',
         qty: `${it.quantity}${it.unit ? ' ' + it.unit : ''}`,
         rate: money(it.price),
         gst: it.taxRate > 0 ? `${it.taxRate}%` : '-',
@@ -141,10 +137,10 @@ async function buildInvoicePdf({ shop, invoice }) {
       let x = L;
       for (const c of cols) {
         if (c.k === 'name') {
-          doc.font('Helvetica-Bold').fontSize(9).fillColor('#17251d').text(it.name, x + 4, y + 5, { width: c.w - 8 });
-          if (serialText) doc.font('Helvetica').fontSize(7.5).fillColor(MUTED).text(serialText, x + 4, doc.y, { width: c.w - 8 });
+          doc.font(FONT_BOLD).fontSize(9).fillColor('#17251d').text(it.name, x + 4, y + 5, { width: c.w - 8 });
+          if (serialText) doc.font(FONT).fontSize(7.5).fillColor(MUTED).text(serialText, x + 4, doc.y, { width: c.w - 8 });
         } else {
-          doc.font('Helvetica').fontSize(9).fillColor('#17251d').text(cells[c.k], x + 4, y + 5, { width: c.w - 8, align: c.align });
+          doc.font(FONT).fontSize(9).fillColor('#17251d').text(cells[c.k], x + 4, y + 5, { width: c.w - 8, align: c.align });
         }
         x += c.w;
       }
@@ -162,7 +158,7 @@ async function buildInvoicePdf({ shop, invoice }) {
     const totalsW = W * 0.45;
     let ty = y;
     const trow = (label, value, bold = false) => {
-      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(bold ? 11 : 9).fillColor(bold ? GREEN : '#17251d');
+      doc.font(bold ? FONT_BOLD : FONT).fontSize(bold ? 11 : 9).fillColor(bold ? GREEN : '#17251d');
       doc.text(label, totalsX, ty, { width: totalsW * 0.55 });
       doc.text(value, totalsX + totalsW * 0.45, ty, { width: totalsW * 0.55, align: 'right' });
       ty += bold ? 18 : 14;
@@ -170,13 +166,7 @@ async function buildInvoicePdf({ shop, invoice }) {
     trow('Subtotal', money(invoice.subtotal));
     if (invoice.discountAmount > 0) trow(invoice.discountType === 'percent' ? `Discount (${invoice.discountValue}%)` : 'Discount', `- ${money(invoice.discountAmount)}`);
     if (shop.gstEnabled && invoice.taxAmount > 0) {
-      if (es) {
-        trow('IVA (incl.)', money(invoice.taxAmount));
-      } else {
-        const half = Math.round((invoice.taxAmount / 2 + Number.EPSILON) * 100) / 100;
-        trow('CGST (incl.)', money(half));
-        trow('SGST (incl.)', money(invoice.taxAmount - half));
-      }
+      trow('VAT (incl.)', money(invoice.taxAmount));
     }
     if (invoice.loyaltyDiscount > 0) trow(`Loyalty (${invoice.pointsRedeemed} pts)`, `- ${money(invoice.loyaltyDiscount)}`);
     if (invoice.returnValue > 0) trow('Returns', `- ${money(invoice.returnValue)}`);
@@ -191,28 +181,14 @@ async function buildInvoicePdf({ shop, invoice }) {
 
     // left column beside totals
     let ly = y;
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED).text('AMOUNT IN WORDS', L, ly);
-    doc.font('Helvetica').fontSize(9).fillColor('#17251d').text(`${sym === 'Rs.' ? 'Rupees' : shop.currencyCode} ${amountInWords(payable)}`, L, ly + 11, { width: W * 0.5 });
+    doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('AMOUNT IN WORDS', L, ly);
+    doc.font(FONT).fontSize(9).fillColor('#17251d').text(`${sym === 'Rs.' ? 'Rupees' : shop.currencyCode} ${amountInWords(payable)}`, L, ly + 11, { width: W * 0.5 });
     ly = doc.y + 8;
     if (qrPng) {
       doc.image(qrPng, L, ly, { width: 76 });
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(GREEN).text('Scan to pay balance', L + 84, ly + 20, { width: 120 });
-      doc.font('Helvetica').fontSize(8).fillColor(MUTED).text(`${shop.upiId}`, L + 84, doc.y, { width: 120 });
+      doc.font(FONT_BOLD).fontSize(8).fillColor(GREEN).text('Scan to pay balance', L + 84, ly + 20, { width: 120 });
+      doc.font(FONT).fontSize(8).fillColor(MUTED).text(`${shop.upiId}`, L + 84, doc.y, { width: 120 });
       ly += 82;
-    }
-    if (invoice.verifactu) {
-      // Spain VERI*FACTU: invoice number, heading, 35 mm QR (inside AEAT's 30-40 mm) and legends.
-      const vf = invoice.verifactu;
-      if (ly + 112 > bottomLimit()) {
-        doc.addPage();
-        ly = doc.page.margins.top;
-      }
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(GREEN).text(`Factura simplificada ${vf.invoiceNumber}`, L, ly, { width: W * 0.5, lineBreak: false });
-      doc.font('Helvetica').fontSize(8).fillColor(MUTED).text(vf.heading, L, ly + 11, { width: W * 0.5, lineBreak: false });
-      drawQrPdf(doc, vf.url, L, ly + 24, 99);
-      doc.font('Helvetica').fontSize(8).fillColor(MUTED).text(vf.legend, L + 107, ly + 50, { width: 150 });
-      doc.font('Helvetica-Bold').fillColor(GREEN).text(vf.short, L + 107, doc.y + 2, { width: 150, lineBreak: false });
-      ly += 128;
     }
     y = Math.max(ty, ly) + 10;
 
@@ -221,13 +197,13 @@ async function buildInvoicePdf({ shop, invoice }) {
     if (serialRows.length > 0) {
       const need = 24 + serialRows.length * 14;
       if (y + need > bottomLimit() - 70) { doc.addPage(); y = doc.page.margins.top; }
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED).text('WARRANTY / SERIAL NUMBERS', L, y);
+      doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('WARRANTY / SERIAL NUMBERS', L, y);
       y += 12;
       for (const r of serialRows) {
         if (y > bottomLimit() - 70) { doc.addPage(); y = doc.page.margins.top; }
-        doc.font('Helvetica').fontSize(8.5).fillColor('#17251d').text(r.name, L, y, { width: W * 0.38, lineBreak: false, ellipsis: true });
+        doc.font(FONT).fontSize(8.5).fillColor('#17251d').text(r.name, L, y, { width: W * 0.38, lineBreak: false, ellipsis: true });
         doc.font('Courier').text(r.serial, L + W * 0.4, y, { width: W * 0.25, lineBreak: false });
-        doc.font('Helvetica').text(r.ends ? `Warranty until ${fmtDate(r.ends)} (${r.months} mo)` : 'No warranty', L + W * 0.66, y, { width: W * 0.34, lineBreak: false });
+        doc.font(FONT).text(r.ends ? `Warranty until ${fmtDate(r.ends)} (${r.months} mo)` : 'No warranty', L + W * 0.66, y, { width: W * 0.34, lineBreak: false });
         y += 14;
       }
       y += 6;
@@ -244,7 +220,7 @@ async function buildInvoicePdf({ shop, invoice }) {
     const termsText = shop.termsText || shop.receiptFooter || '';
     let termsH = 0;
     if (termsText) {
-      doc.font('Helvetica').fontSize(8);
+      doc.font(FONT).fontSize(8);
       termsH = 12 + Math.min(doc.heightOfString(termsText, { width: W * 0.55 }), 60);
     }
     if (y + Math.max(termsH, SIG_H) > pageBottom) {
@@ -252,8 +228,8 @@ async function buildInvoicePdf({ shop, invoice }) {
       y = doc.page.margins.top;
     }
     if (termsText) {
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED).text('TERMS', L, y, { lineBreak: false });
-      doc.font('Helvetica').fontSize(8).fillColor(MUTED).text(termsText, L, y + 11, { width: W * 0.55, height: 60, ellipsis: true });
+      doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('TERMS', L, y, { lineBreak: false });
+      doc.font(FONT).fontSize(8).fillColor(MUTED).text(termsText, L, y + 11, { width: W * 0.55, height: 60, ellipsis: true });
     }
     const sigW = 150;
     const sigX = R - sigW;
@@ -267,7 +243,7 @@ async function buildInvoicePdf({ shop, invoice }) {
       }
     }
     doc.moveTo(sigX, sigY + 44).lineTo(sigX + sigW, sigY + 44).lineWidth(0.75).strokeColor(MUTED).stroke();
-    doc.font('Helvetica').fontSize(8).fillColor(MUTED);
+    doc.font(FONT).fontSize(8).fillColor(MUTED);
     doc.text('Authorised signatory', sigX + (sigW - doc.widthOfString('Authorised signatory')) / 2, sigY + 48, { lineBreak: false });
     if (shop.signatoryName) {
       // Clip by measuring (not pdfkit's own ellipsis, which can wrap onto a new

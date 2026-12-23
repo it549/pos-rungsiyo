@@ -2,8 +2,8 @@
 
 ระบบขายหน้าร้านและสต็อกสินค้าของ บริษัท รังสิโย จำกัด
 
-> **อยู่ระหว่างพัฒนา ยังไม่พร้อมใช้งานจริง** `docker-compose.yml`, `install.sh` และ `scripts/`
-> ยังเป็นของโปรเจกต์ต้นทาง (SQLite และ image ของต้นทาง) ห้ามใช้ deploy
+> **อยู่ระหว่างพัฒนา** ติดตั้งด้วย Docker ตาม [`docker/company/README.md`](docker/company/README.md)
+> ส่วน `docker-compose.yml`, `install.sh` และ `scripts/` ที่โฟลเดอร์หลักเป็นของโปรเจกต์ต้นทาง ห้ามใช้ deploy
 
 ## โครงสร้าง
 

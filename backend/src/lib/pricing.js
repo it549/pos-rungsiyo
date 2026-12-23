@@ -22,9 +22,6 @@
 //     for the legally-required tax breakup — it does NOT get added to
 //     reach the total, because it was never excluded from `sellingPrice`
 //     in the first place.
-//   - Loyalty points redeemed convert to a further cash discount at
-//     settings.pointValue, capped so the total never goes below zero.
-//   - Points earned accrue on the final payable amount.
 
 function round2(n) {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -46,11 +43,11 @@ function effectivePrice(product) {
 
 /**
  * @param {Array<{product, quantity}>} lines  product = catalog row (authoritative price/tax)
- * @param {object} opts { discountType, discountValue, pointsRedeemed, settings }
+ * @param {object} opts { discountType, discountValue, settings }
  * @returns computed invoice fields + per-line breakdown
  */
 function computeSale(lines, opts) {
-  const { discountType = null, discountValue = 0, pointsRedeemed = 0, settings } = opts;
+  const { discountType = null, discountValue = 0, settings } = opts;
 
   const gstEnabled = !!settings?.gstEnabled;
 
@@ -95,18 +92,7 @@ function computeSale(lines, opts) {
 
   const taxAmount = round2(items.reduce((a, it) => a + it.taxAmount, 0));
 
-  // Loyalty redemption
-  const loyaltyEnabled = !!settings?.loyaltyEnabled;
-  const pointValue = loyaltyEnabled ? settings.pointValue || 0 : 0;
-  const preLoyaltyTotal = round2(subtotal - discountAmount);
-  const redeemPoints = loyaltyEnabled ? Math.max(0, Math.floor(pointsRedeemed)) : 0;
-  let loyaltyDiscount = round2(redeemPoints * pointValue);
-  if (loyaltyDiscount > preLoyaltyTotal) loyaltyDiscount = preLoyaltyTotal;
-
-  const totalAmount = round2(preLoyaltyTotal - loyaltyDiscount);
-
-  const pointsPerUnit = loyaltyEnabled ? settings.pointsPerUnit || 0 : 0;
-  const pointsEarned = loyaltyEnabled ? Math.floor(totalAmount * pointsPerUnit) : 0;
+  const totalAmount = round2(subtotal - discountAmount);
 
   return {
     subtotal,
@@ -114,10 +100,7 @@ function computeSale(lines, opts) {
     discountValue: discountType ? discountValue : 0,
     discountAmount,
     taxAmount,
-    loyaltyDiscount,
     totalAmount,
-    pointsRedeemed: redeemPoints,
-    pointsEarned,
     items,
   };
 }

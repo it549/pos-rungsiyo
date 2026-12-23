@@ -37,10 +37,7 @@ import { useSyncStatus } from "@/hooks/useSyncStatus";
 import { BrandFooter } from "@/components/BrandFooter";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { UpdateBanner } from "@/components/UpdateBanner";
-import { useUpdateStatus } from "@/hooks/useUpdate";
 import { can, isAdmin } from "@/lib/perm";
-import { LanguageToggle } from "@/components/LanguageToggle";
 import { useTranslation } from "@/components/I18nProvider";
 import { roleLabel } from "@/lib/enumLabels";
 import type { TranslationKey } from "@/lib/i18n";
@@ -53,7 +50,6 @@ type NavItem = { href: string; labelKey: TranslationKey; shortKey?: TranslationK
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, primary: true },
   { href: "/pos", labelKey: "nav.pos", shortKey: "nav.posShort", icon: ScanBarcode, primary: true },
-  { href: "/orders", labelKey: "nav.orders", shortKey: "nav.ordersShort", icon: ShoppingBag, perm: "orders", primary: true },
   { href: "/inventory", labelKey: "nav.inventory", icon: Package, primary: true },
   { href: "/purchasing", labelKey: "nav.purchasing", icon: Truck, perm: "purchasing" },
   { href: "/customers", labelKey: "nav.customers", icon: Users },
@@ -71,7 +67,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: me } = useMe();
   const { data: lowStock } = useLowStock();
   const { data: health } = useSyncStatus();
-  const { data: update } = useUpdateStatus(isAdmin(me));
   const [navOpen, setNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -129,7 +124,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Search className="h-5 w-5" aria-hidden="true" />
           </button>
-          <LanguageToggle />
           <ThemeToggle />
           <button
             type="button"
@@ -180,9 +174,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                 {t(item.labelKey)}
-                {item.href === "/settings" && update?.updateAvailable && (
-                  <span className="ml-auto h-2 w-2 rounded-full bg-brand shadow-[0_0_6px_var(--brand-glow)]" aria-label={t("shell.updateAvailable")} />
-                )}
               </Link>
             );
           })}
@@ -254,7 +245,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </Link>
 
-            <LanguageToggle />
             <ThemeToggle />
 
             <div className="relative" ref={userMenuRef}>
@@ -297,7 +287,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <UpdateBanner isAdmin={isAdmin(me)} />
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 overflow-y-auto bg-background p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">{children}</main>
 

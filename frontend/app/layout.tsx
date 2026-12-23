@@ -27,7 +27,6 @@ export const metadata: Metadata = {
     template: "%s | NodeDR POS",
   },
   description,
-  manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     siteName: "NodeDR POS",

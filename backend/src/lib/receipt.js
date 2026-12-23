@@ -43,9 +43,6 @@ function buildReceiptHtml({ shop, invoice }) {
     // "(incl.)" so the receipt doesn't read as if they should be added.
     totalRows.push(['VAT (incl.)', money(invoice.taxAmount)]);
   }
-  if (invoice.loyaltyDiscount > 0) {
-    totalRows.push([`Loyalty (${invoice.pointsRedeemed} pts)`, `- ${money(invoice.loyaltyDiscount)}`]);
-  }
   if (invoice.returnValue > 0) totalRows.push(['Returns', `- ${money(invoice.returnValue)}`]);
   if (invoice.creditApplied > 0) totalRows.push(['Store credit used', `- ${money(invoice.creditApplied)}`]);
 
@@ -171,11 +168,6 @@ function buildReceiptHtml({ shop, invoice }) {
       ${invoice.changeDue > 0 ? `<tr><td>Change</td><td class="num">${money(invoice.changeDue)}</td></tr>` : ''}
       ${invoice.dueAmount > 0 ? `<tr><td>Balance Due</td><td class="num">${money(invoice.dueAmount)}</td></tr>` : ''}
     </table>`
-    }
-    ${
-      shop.loyaltyEnabled && invoice.pointsEarned > 0
-        ? `<p class="center muted">You earned ${invoice.pointsEarned} loyalty points!</p>`
-        : ''
     }
     <hr class="rule">
     <p class="footer">${esc(shop.receiptFooter || 'Thank You! Visit Again.').replace(/\n/g, '<br>')}</p>

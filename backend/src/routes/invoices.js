@@ -30,7 +30,7 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    const { invoice } = await performCheckout(body, { source: 'POS', cashierName: req.user.name, user: req.user });
+    const { invoice } = await performCheckout(body, { cashierName: req.user.name, user: req.user });
     res.status(201).json(invoiceFor(req.user, invoice));
   } catch (err) {
     const status = err.status || 500;
@@ -154,7 +154,6 @@ router.get('/export.csv', async (req, res) => {
     'Subtotal',
     'Discount',
     'Tax',
-    'Loyalty Discount',
     'Total',
     'Amount Paid',
     'Change Due',
@@ -168,7 +167,6 @@ router.get('/export.csv', async (req, res) => {
     inv.subtotal,
     inv.discountAmount,
     inv.taxAmount,
-    inv.loyaltyDiscount,
     inv.totalAmount,
     inv.amountPaid,
     inv.changeDue,

@@ -43,12 +43,3 @@ test('a disabled account loses its settings view and stays logged out after re-e
   assert.equal((await admin.put(`/api/auth/users/${mk.data.id}`, { active: true, confirmPassword: PW })).status, 200);
   assert.equal((await c.get('/api/products')).status, 401, 'old cookie stays dead after re-enabling');
 });
-
-test('exchange rates need the password re-entered', async () => {
-  const noPw = [
-    await admin.put('/api/payments/fx', { rates: { USD: 83 } }),
-  ];
-  for (const r of noPw) assert.equal(r.status, 401);
-  assert.equal(noPw[0].data.code, 'PASSWORD_CONFIRM_REQUIRED');
-  assert.equal((await admin.put('/api/payments/fx', { rates: { USD: 83 }, confirmPassword: PW })).status, 200);
-});

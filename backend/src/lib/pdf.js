@@ -7,7 +7,6 @@ const { usePdfFonts, FONT, FONT_BOLD } = require('./pdfFonts');
 const { readSignature } = require('./signatures');
 
 const { formatMoney } = require('./format');
-const { usesSpanishInvoices } = require('./region');
 // A drawn horizontal rule spanning the content width. Earlier this used
 // repeated '-'/'=' characters via doc.text(), but at this page width that
 // wraps onto multiple lines instead of drawing a single separator.
@@ -124,9 +123,6 @@ function renderReceipt({ shop, invoice }, height) {
       // tax already inside the total, not an addition to it.
       totalLine('VAT (incl.)', formatMoney(sym, invoice.taxAmount));
     }
-    if (invoice.loyaltyDiscount > 0) {
-      totalLine(`Loyalty (${invoice.pointsRedeemed} pts)`, `- ${formatMoney(sym, invoice.loyaltyDiscount)}`);
-    }
     if (invoice.returnValue > 0) totalLine('Returns', `- ${formatMoney(sym, invoice.returnValue)}`);
     if (invoice.creditApplied > 0) totalLine('Store credit used', `- ${formatMoney(sym, invoice.creditApplied)}`);
 
@@ -152,11 +148,6 @@ function renderReceipt({ shop, invoice }, height) {
       }
       if (invoice.changeDue > 0) totalLine('Change', formatMoney(sym, invoice.changeDue));
       if (invoice.dueAmount > 0) totalLine('Balance Due', formatMoney(sym, invoice.dueAmount));
-    }
-
-    if (shop.loyaltyEnabled && invoice.pointsEarned > 0) {
-      doc.moveDown(0.3);
-      doc.fontSize(8).text(`You earned ${invoice.pointsEarned} loyalty points!`, doc.page.margins.left, doc.y, { width, align: 'center' });
     }
 
     doc.moveDown(0.5);

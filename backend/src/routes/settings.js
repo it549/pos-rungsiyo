@@ -29,9 +29,6 @@ const fields = {
   gstEnabled: z.boolean(),
   gstNumber: z.string().trim().max(20).optional().or(z.literal('')),
   defaultTaxRate: z.number().min(0).max(100),
-  loyaltyEnabled: z.boolean(),
-  pointsPerUnit: z.number().min(0).max(1000),
-  pointValue: z.number().min(0).max(10000),
   receiptHeader: z.string().trim().max(200).optional().or(z.literal('')),
   receiptFooter: z.string().trim().max(200),
   showGst: z.boolean(),
@@ -42,8 +39,6 @@ const fields = {
   allowNegativeStock: z.boolean(),
   signatoryName: z.string().trim().max(100).optional().or(z.literal('')),
   invoiceLayout: z.enum(['receipt', 'a4']),
-  // UPI VPA, e.g. shop@okhdfcbank — letters/digits/.-_ then @handle.
-  upiId: z.string().trim().max(100).regex(/^[\w.\-]{2,64}@[A-Za-z][A-Za-z0-9.\-]{1,40}$/, 'Enter a valid UPI id like shop@bank').optional().or(z.literal('')),
   termsText: z.string().trim().max(600).optional().or(z.literal('')),
   cashDrawer: z.boolean(),
   serialTracking: z.boolean(),
@@ -55,9 +50,6 @@ const createSchema = z.object({
   currencyCode: fields.currencyCode.default('INR'),
   gstEnabled: fields.gstEnabled.default(false),
   defaultTaxRate: fields.defaultTaxRate.default(0),
-  loyaltyEnabled: fields.loyaltyEnabled.default(false),
-  pointsPerUnit: fields.pointsPerUnit.default(0),
-  pointValue: fields.pointValue.default(0),
   receiptFooter: fields.receiptFooter.default('Thank You! Visit Again.'),
   showGst: fields.showGst.default(true),
   autoPrintReceipt: fields.autoPrintReceipt.default(false),
@@ -88,18 +80,12 @@ router.get('/currencies', (req, res) => {
 // onboarding screens), so this stays public. But the full row carries tax
 // identifiers (GSTIN, PAN) that anonymous callers on the shop LAN have no
 // reason to see, so those are stripped unless the request is authenticated.
-// Columns that hold encrypted third-party credentials or sync secrets are
-// NEVER sent to any client — not even an admin's browser needs them back
-// (the Settings tabs show "stored" instead).
-const SECRET_COLUMNS = ['terminalConfigEnc', 'smtpConfigEnc'];
-// What an anonymous caller (login / onboarding / QR-menu screens) may see.
-const PUBLIC_COLUMNS = ['id', 'shopName', 'legalName', 'address1', 'address2', 'city', 'state', 'phone', 'currencyCode', 'currencySymbol', 'receiptFooter', 'loyaltyEnabled', 'invoiceLayout', 'gstEnabled', 'showGst'];
+// What an anonymous caller (login / onboarding screens) may see.
+const PUBLIC_COLUMNS = ['id', 'shopName', 'legalName', 'address1', 'address2', 'city', 'state', 'phone', 'currencyCode', 'currencySymbol', 'receiptFooter', 'invoiceLayout', 'gstEnabled', 'showGst'];
 
 function clientView(settings, authed) {
   if (!authed) return Object.fromEntries(PUBLIC_COLUMNS.map((k) => [k, settings[k]]));
-  const out = { ...settings };
-  for (const k of SECRET_COLUMNS) delete out[k];
-  return out;
+  return settings;
 }
 
 router.get('/', async (req, res) => {
@@ -122,7 +108,7 @@ router.post('/', async (req, res) => {
   res.status(201).json(clientView(created, true));
 });
 
-// PUT /api/settings — admins edit company/currency/tax/loyalty/receipt config
+// PUT /api/settings — admins edit company/currency/tax/receipt config
 router.put('/', requireAuth, requireAdmin, requirePasswordConfirm, async (req, res) => {
   const existing = await getSettings();
   if (!existing) return res.status(404).json({ error: 'No shop settings to update' });

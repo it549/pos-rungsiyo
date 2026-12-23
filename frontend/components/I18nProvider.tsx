@@ -14,7 +14,6 @@ import {
 interface I18nContextValue {
   language: Language;
   setLanguage: (language: Language) => void;
-  toggleLanguage: () => void;
   t: (key: TranslationKey, params?: TranslateParams) => string;
 }
 
@@ -43,18 +42,14 @@ export function I18nProvider({
     document.cookie = `${LANGUAGE_COOKIE}=${next};path=/;max-age=31536000;samesite=lax`;
   }, []);
 
-  const toggleLanguage = useCallback(() => {
-    setLanguage(language === "en" ? "es" : "en");
-  }, [language, setLanguage]);
-
   const t = useCallback(
     (key: TranslationKey, params?: TranslateParams) => translate(language, key, params),
     [language]
   );
 
   const value = useMemo(
-    () => ({ language, setLanguage, toggleLanguage, t }),
-    [language, setLanguage, toggleLanguage, t]
+    () => ({ language, setLanguage, t }),
+    [language, setLanguage, t]
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

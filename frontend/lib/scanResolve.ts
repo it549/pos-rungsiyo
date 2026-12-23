@@ -1,5 +1,5 @@
 // What a scanned code means at POS Checkout: a product (barcode or external
-// SKU), else an NFC loyalty card (those type a UID like a scanner), else
+// SKU), else an NFC customer card (those type a UID like a scanner), else
 // nothing. Pure, with the lookups injected, so it can be unit-tested.
 
 export type ScanResolution<P, C> =

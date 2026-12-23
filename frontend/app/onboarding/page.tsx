@@ -13,7 +13,6 @@ import { Toggle } from "@/components/ui/Toggle";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { BrandFooter } from "@/components/BrandFooter";
-import { LanguageToggle } from "@/components/LanguageToggle";
 import { useTranslation } from "@/components/I18nProvider";
 import { useCurrencies } from "@/hooks/useShopSettings";
 import { api, ApiError } from "@/lib/api";
@@ -41,7 +40,6 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(0);
   const [serverError, setServerError] = useState<string | null>(null);
   const [gstEnabled, setGstEnabled] = useState(false);
-  const [loyaltyEnabled, setLoyaltyEnabled] = useState(false);
 
   const accountSchema = useMemo(
     () =>
@@ -96,10 +94,6 @@ export default function OnboardingPage() {
       await api.post("/settings", {
         ...values,
         gstEnabled,
-        loyaltyEnabled,
-        // sensible loyalty defaults if enabled: 1 pt per unit, 1 pt = 0.1 unit
-        pointsPerUnit: loyaltyEnabled ? 1 : 0,
-        pointValue: loyaltyEnabled ? 0.1 : 0,
       });
       setStep(2);
     } catch (err) {
@@ -109,9 +103,6 @@ export default function OnboardingPage() {
 
   return (
     <main className="relative flex min-h-screen flex-1 flex-col items-center justify-center gap-6 bg-background px-4 py-10">
-      <div className="absolute right-4 top-4">
-        <LanguageToggle />
-      </div>
       <Card className="w-full max-w-lg p-8">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <Image src="/logo.png" alt="nodedr-pos" width={64} height={64} className="h-16 w-16 rounded-full" priority />
@@ -205,18 +196,6 @@ export default function OnboardingPage() {
                     {...shopForm.register("defaultTaxRate", { valueAsNumber: true })}
                   />
                 </div>
-              )}
-            </div>
-
-            <div className="rounded-lg border border-border p-4">
-              <Toggle
-                label={t("onboarding.enableLoyalty")}
-                description={t("onboarding.enableLoyaltyDesc")}
-                checked={loyaltyEnabled}
-                onChange={setLoyaltyEnabled}
-              />
-              {loyaltyEnabled && (
-                <p className="mt-3 text-xs text-foreground/50">{t("onboarding.loyaltyHint")}</p>
               )}
             </div>
 

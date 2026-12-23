@@ -163,9 +163,6 @@ function buildReceiptEscPos({ shop, invoice, width = 42 }) {
   if (shop.gstEnabled && invoice.taxAmount > 0) {
     push(row('VAT (incl.)', money(invoice.taxAmount), width));
   }
-  if (invoice.loyaltyDiscount > 0) {
-    push(row(`Loyalty (${invoice.pointsRedeemed} pts)`, `-${money(invoice.loyaltyDiscount)}`, width));
-  }
   if (invoice.returnValue > 0) push(row('Returns', `-${money(invoice.returnValue)}`, width));
   if (invoice.creditApplied > 0) push(row('Store credit used', `-${money(invoice.creditApplied)}`, width));
 
@@ -194,9 +191,6 @@ function buildReceiptEscPos({ shop, invoice, width = 42 }) {
     if (invoice.dueAmount > 0) push(row('Balance Due', money(invoice.dueAmount), width));
   }
 
-  if (shop.loyaltyEnabled && invoice.pointsEarned > 0) {
-    push(center(`You earned ${invoice.pointsEarned} loyalty points!`, width));
-  }
   push(rule(width));
   for (const l of wrap(shop.receiptFooter || 'Thank You! Visit Again.', width)) push(center(l, width));
 

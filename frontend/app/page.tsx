@@ -32,7 +32,7 @@ const FEATURES = [
   {
     icon: WifiOff,
     title: "Works fully offline",
-    body: "Sales, inventory, and receipt printing all run on your own machine via Docker or CasaOS — no internet connection needed to make a sale.",
+    body: "Sales, inventory, and receipt printing all run on your own machine via Docker — no internet connection needed to make a sale.",
   },
   {
     icon: Lock,
@@ -46,8 +46,8 @@ const FEATURES = [
   },
   {
     icon: Users,
-    title: "Customers, dues & loyalty",
-    body: "Track customer dues, store credit, and a points-based loyalty program without a third-party CRM subscription.",
+    title: "Customers & dues",
+    body: "Track customer dues and store credit without a third-party CRM subscription.",
   },
   {
     icon: GitFork,
@@ -71,7 +71,7 @@ const FAQS = [
   },
   {
     q: "Does this free POS software work without internet?",
-    a: "Yes. nodedr-pos runs entirely offline once installed. The app and its database run locally via Docker Compose or CasaOS, so checkout and receipt printing keep working with no internet connection.",
+    a: "Yes. nodedr-pos runs entirely offline once installed. The app and its database run locally via Docker Compose, so checkout and receipt printing keep working with no internet connection.",
   },
   {
     q: "Is open-source POS software safe for handling sales and customer data?",
@@ -79,7 +79,7 @@ const FAQS = [
   },
   {
     q: "What do I need to run this free POS system?",
-    a: "Any machine that can run Docker Compose (Windows, Linux, Mac), a CasaOS/ZimaOS box, or the macOS app. A USB barcode scanner and ESC/POS thermal printer are supported but optional.",
+    a: "Any machine that can run Docker Compose (Windows, Linux, Mac). A USB barcode scanner and ESC/POS thermal printer are supported but optional.",
   },
 ];
 
@@ -216,7 +216,7 @@ export default function HomePage() {
           </p>
           <QuickstartCommand />
           <p className="max-w-xl text-xs text-foreground/60">
-            On a CasaOS/ZimaOS box, install it from the app store. Or see the{" "}
+            See the{" "}
             <a
               href={GITHUB_URL}
               target="_blank"

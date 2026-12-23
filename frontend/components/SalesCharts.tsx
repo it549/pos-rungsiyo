@@ -11,7 +11,6 @@ import { formatMoney } from "@/lib/format";
 
 const PAYMENT_COLORS: Record<string, string> = {
   CASH: "var(--color-warning)",
-  UPI: "var(--color-success)",
   CARD: "var(--color-brand)",
 };
 const FALLBACK_COLORS = ["var(--color-brand)", "var(--color-success)", "var(--color-warning)"];

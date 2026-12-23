@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useQuery } from "@tanstack/react-query";
-import { Camera, Minus, Plus, ScanBarcode, Trash2, Search, Star, CheckCircle2, X, Monitor, Scale, Smartphone, Hash, Volume2, VolumeX } from "lucide-react";
+import { Camera, Minus, Plus, ScanBarcode, Trash2, Search, Star, CheckCircle2, X, Monitor, Scale, Hash, Volume2, VolumeX } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -25,10 +24,7 @@ import { paymentSoundEnabled, playPaymentConfirmation, setPaymentSoundEnabled } 
 import { resolveScan } from "@/lib/scanResolve";
 import { readScaleKg, scaleSupported } from "@/lib/scale";
 import { SerialPrompt } from "@/components/pos/SerialPrompt";
-import { UpiQr } from "@/components/pos/UpiQr";
 import { CustomerDisplayLink } from "@/components/pos/CustomerDisplayLink";
-import { TerminalCharge } from "@/components/pos/TerminalCharge";
-import { ShareActions } from "@/components/pos/ShareActions";
 import { paymentMethodKey } from "@/lib/enumLabels";
 import type { CartItem, Customer, Invoice, PaymentMethod, Product } from "@/lib/types";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -56,9 +52,7 @@ export default function PosPage() {
   const [useCredit, setUseCredit] = useState(false);
   const [discountType, setDiscountType] = useState<"percent" | "amount" | null>(null);
   const [discountValue, setDiscountValue] = useState(0);
-  const [pointsRedeemed, setPointsRedeemed] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
-  const [upiUri, setUpiUri] = useState<string | null>(null);
   const [displayLinkOpen, setDisplayLinkOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   useEffect(() => setSoundOn(paymentSoundEnabled()), []);
@@ -70,12 +64,7 @@ export default function PosPage() {
   const [cameraScannerOpen, setCameraScannerOpen] = useState(false);
   const [serialFor, setSerialFor] = useState<Product | null>(null);
   const [gstin, setGstin] = useState("");
-  const [payCurrency, setPayCurrency] = useState("");
-  const [terminalPaymentId, setTerminalPaymentId] = useState<string | null>(null);
   const [scaleBusy, setScaleBusy] = useState<number | null>(null);
-  const { data: fx } = useQuery({ queryKey: queryKeys.fx, queryFn: () => api.get<{ base: string; rates: Record<string, number> }>("/payments/fx"), staleTime: 60_000 });
-  const fxCodes = Object.keys(fx?.rates ?? {});
-  const fxRate = payCurrency && fx?.rates[payCurrency] ? fx.rates[payCurrency] : 0;
 
   // Manual add — the fallback for when the barcode scanner isn't working: type
   // a product name or barcode and pick from the matches. Debounced so we don't
@@ -89,8 +78,8 @@ export default function PosPage() {
   const money = (n: number) => formatMoney(n, sym);
 
   const quote = useMemo(
-    () => quoteSale({ cart, discountType, discountValue, pointsRedeemed, settings: shop }),
-    [cart, discountType, discountValue, pointsRedeemed, shop]
+    () => quoteSale({ cart, discountType, discountValue, settings: shop }),
+    [cart, discountType, discountValue, shop]
   );
 
   // Old due the cashier is folding into this bill (capped at what's owed).
@@ -152,7 +141,7 @@ export default function PosPage() {
         setCustomer(r.customer);
         setCustomerName(r.customer.name);
         setCustomerPhone(r.customer.phone);
-        show(t("pos.pointsToast", { name: r.customer.name, points: r.customer.loyaltyPoints }), "success");
+        show(t("pos.customerFound", { name: r.customer.name }), "success");
       } else show(r.type === "unmatched" ? t("pos.nothingMatches") : t("pos.lookupFailed"), "error");
     },
     [addToCart, show, t]
@@ -166,7 +155,7 @@ export default function PosPage() {
       setCustomer(c);
       setCustomerName(c.name);
       setDuePaid("");
-      show(t("pos.pointsToast", { name: c.name, points: c.loyaltyPoints }), "success");
+      show(t("pos.customerFound", { name: c.name }), "success");
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setCustomer(null);
@@ -199,12 +188,9 @@ export default function PosPage() {
     setUseCredit(false);
     setDiscountType(null);
     setDiscountValue(0);
-    setPointsRedeemed(0);
     setPaymentMethod("CASH");
     setAmountPaid("");
     setGstin("");
-    setPayCurrency("");
-    setTerminalPaymentId(null);
   };
 
   // A bill is submittable if it sells something, returns something, or
@@ -238,12 +224,9 @@ export default function PosPage() {
           items: cart.map((item) => ({ productId: item.product.id, quantity: item.quantity, ...(item.serials?.length ? { serials: item.serials } : {}) })),
           discountType,
           discountValue: Number(discountValue) || 0,
-          pointsRedeemed: Number(pointsRedeemed) || 0,
           paymentMethod,
-          amountPaid: paymentMethod === "CASH" ? (payCurrency && fxRate ? round2((Number(amountPaid) || 0) * fxRate) : Number(amountPaid) || 0) : 0,
+          amountPaid: paymentMethod === "CASH" ? Number(amountPaid) || 0 : 0,
           ...(gstin.trim() ? { customerGstin: gstin.trim().toUpperCase() } : {}),
-          ...(payCurrency && fxRate ? { payCurrency } : {}),
-          ...(terminalPaymentId ? { terminalPaymentId } : {}),
           duePaid: dueToClear,
           returns: returnsPayload,
           refundMode,
@@ -302,7 +285,7 @@ export default function PosPage() {
       setIsCheckingOut(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gstin, payCurrency, fxRate, terminalPaymentId, shop?.cashDrawer, cart, returnLines, refundMode, creditUse, customerName, customerPhone, discountType, discountValue, pointsRedeemed, paymentMethod, amountPaid, dueToClear, canFinalize, isCheckingOut, queryClient, show, withPasswordConfirm, shop?.autoPrintReceipt, shop?.autoPrintMethod, t]);
+  }, [gstin, shop?.cashDrawer, cart, returnLines, refundMode, creditUse, customerName, customerPhone, discountType, discountValue, paymentMethod, amountPaid, dueToClear, canFinalize, isCheckingOut, queryClient, show, withPasswordConfirm, shop?.autoPrintReceipt, shop?.autoPrintMethod, t]);
 
   useBarcodeScanner({
     onScan: handleScan,
@@ -355,12 +338,10 @@ export default function PosPage() {
       discount: quote.discountAmount,
       tax: quote.taxAmount,
       total: quote.total,
-      upiUri: paymentMethod === "UPI" && collectTotal > 0 ? upiUri : null,
       thankYou: cart.length === 0 && !!completedSale,
     });
-  }, [cart, quote, shop?.shopName, sym, completedSale, paymentMethod, collectTotal, upiUri]);
+  }, [cart, quote, shop?.shopName, sym, completedSale]);
 
-  const maxRedeemable = customer && shop?.loyaltyEnabled ? customer.loyaltyPoints : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -440,7 +421,6 @@ export default function PosPage() {
           </div>
           <div className="flex items-center gap-2">
             <ReceiptActions invoiceId={completedSale.id} />
-            <ShareActions invoiceId={completedSale.id} />
             <Button type="button" variant="ghost" onClick={() => setCompletedSale(null)}>
               {t("pos.dismiss")}
             </Button>
@@ -632,7 +612,6 @@ export default function PosPage() {
                   onChange={(e) => {
                     setCustomerPhone(e.target.value);
                     setCustomer(null);
-                    setPointsRedeemed(0);
                   }}
                   placeholder={t("pos.phonePlaceholder")}
                 />
@@ -648,7 +627,7 @@ export default function PosPage() {
               placeholder={t("pos.walkIn")}
             />
             {shop?.gstEnabled && (
-              <Field label={t("pos.customerGstin")} value={gstin} maxLength={15} onChange={(e) => setGstin(e.target.value.toUpperCase())} placeholder="22AAAAA0000A1Z5" />
+              <Field label={t("pos.customerGstin")} value={gstin} maxLength={15} onChange={(e) => setGstin(e.target.value.toUpperCase())} placeholder="0000000000000" />
             )}
           </Card>
 
@@ -744,14 +723,13 @@ export default function PosPage() {
             </div>
 
             <h2 className="mt-2 text-base font-semibold text-foreground">{t("pos.payment")}</h2>
-            <div className="grid grid-cols-3 gap-2">
-              {(["CASH", "UPI", "CARD"] as PaymentMethod[]).map((m) => (
+            <div className="grid grid-cols-2 gap-2">
+              {(["CASH", "CARD"] as PaymentMethod[]).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => {
                     setPaymentMethod(m);
-                    if (m !== "CARD") setTerminalPaymentId(null);
                   }}
                   className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                     paymentMethod === m
@@ -766,32 +744,11 @@ export default function PosPage() {
                 </button>
               ))}
             </div>
-            {paymentMethod === "UPI" && shop?.upiId && collectTotal > 0 && <UpiQr amount={collectTotal} onUri={setUpiUri} />}
-            {paymentMethod === "CARD" && shop?.terminalProvider && shop.terminalProvider !== "none" && collectTotal > 0 && (
-              <TerminalCharge amount={collectTotal} reference="POS" paymentId={terminalPaymentId} onPaid={setTerminalPaymentId} />
-            )}
-            {paymentMethod === "CASH" && fxCodes.length > 0 && (
-              <label className="flex items-center gap-2 text-sm">
-                <Smartphone className="h-4 w-4 text-foreground-muted" aria-hidden="true" />
-                <span className="text-foreground-muted">{t("pos.customerPaysIn")}</span>
-                <select aria-label={t("pos.paymentCurrencyAria")} value={payCurrency} onChange={(e) => { setPayCurrency(e.target.value); setAmountPaid(""); }} className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm">
-                  <option value="">{fx?.base}</option>
-                  {fxCodes.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {paymentMethod === "CASH" && payCurrency && fxRate > 0 && (
-              <p className="rounded-lg bg-brand-soft px-3 py-2 text-xs text-brand">
-                1 {payCurrency} = {formatMoney(fxRate, sym)} · {formatMoney(collectTotal, sym)} = <b className="tabular">{round2(collectTotal / fxRate).toFixed(2)} {payCurrency}</b>
-              </p>
-            )}
             {paymentMethod === "CASH" && (
               <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <Field
-                    label={payCurrency && fxRate ? t("pos.amountReceivedCurrency", { currency: payCurrency }) : t("pos.amountReceived")}
+                    label={t("pos.amountReceived")}
                     type="number"
                     min={0}
                     step="0.01"
@@ -803,7 +760,7 @@ export default function PosPage() {
                   type="button"
                   variant="secondary"
                   className="whitespace-nowrap"
-                  onClick={() => setAmountPaid(String(payCurrency && fxRate ? round2(collectTotal / fxRate) : collectTotal))}
+                  onClick={() => setAmountPaid(String(collectTotal))}
                   disabled={collectTotal === 0}
                 >
                   {t("pos.paidInFull")}
@@ -820,7 +777,6 @@ export default function PosPage() {
                   <Row label={adjusted ? t("pos.thisSale") : t("pos.subtotal")} value={money(adjusted ? quote.total : quote.subtotal)} />
                   {!adjusted && quote.discountAmount > 0 && <Row label={t("pos.discount")} value={`- ${money(quote.discountAmount)}`} />}
                   {!adjusted && shop?.gstEnabled && quote.taxAmount > 0 && <Row label={t("pos.gstIncluded")} value={money(quote.taxAmount)} />}
-                  {!adjusted && quote.loyaltyDiscount > 0 && <Row label={t("pos.loyalty")} value={`- ${money(quote.loyaltyDiscount)}`} />}
                   {returnTotal > 0 && <Row label={t("pos.returns")} value={`- ${money(returnTotal)}`} />}
                   {creditUse > 0 && <Row label={t("pos.storeCreditUsed")} value={`- ${money(creditUse)}`} />}
                   {/* Show what will ACTUALLY clear given the tender so far
@@ -861,9 +817,6 @@ export default function PosPage() {
                   ? t("pos.shortWithCustomer", { amount: money(shortNow), name: customer.name })
                   : t("pos.shortNoCustomer", { amount: money(shortNow) })}
               </p>
-            )}
-            {shop?.loyaltyEnabled && customer && quote.pointsEarned > 0 && (
-              <p className="text-xs text-foreground/50">{t("pos.earnsPoints", { count: quote.pointsEarned })}</p>
             )}
             <Button
               onClick={finalizeSale}

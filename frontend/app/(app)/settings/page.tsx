@@ -16,55 +16,34 @@ import { useTranslation } from "@/components/I18nProvider";
 import type { TranslationKey } from "@/lib/locales/en";
 import { UsersPanel } from "./UsersPanel";
 import { useSaver } from "./useSaver";
-import { PaymentsTab } from "./PaymentsTab";
 import { InvoiceTab } from "./InvoiceTab";
-import { OnlineTab } from "./OnlineTab";
-import { EmailTab } from "./EmailTab";
 import { FeaturesTab } from "./FeaturesTab";
-import { IntegrationsTab } from "./IntegrationsTab";
-import { UpdatesTab } from "./UpdatesTab";
 
 const TABS = [
   "Company",
-  "Tax & Loyalty",
+  "Tax",
   "Receipt",
   "Features",
   "Invoice & signature",
-  "Payments",
-  "Online stores",
-  "E-mail reports",
-  "Integrations",
   "Password",
   "Staff",
-  "Updates",
 ] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_LABELS: Record<Tab, TranslationKey> = {
   Company: "settings.tabs.company",
-  "Tax & Loyalty": "settings.tabs.taxLoyalty",
+  "Tax": "settings.tabs.tax",
   Receipt: "settings.tabs.receipt",
   Features: "settings.tabs.features",
   "Invoice & signature": "settings.tabs.invoiceSignature",
-  Payments: "settings.tabs.payments",
-  "Online stores": "settings.tabs.onlineStores",
-  "E-mail reports": "settings.tabs.emailReports",
-  Integrations: "settings.tabs.integrations",
   Password: "settings.tabs.password",
   Staff: "settings.tabs.staff",
-  Updates: "settings.tabs.updates",
 };
 
 export default function SettingsPage() {
   const { data: settings, isLoading, isError, error, refetch } = useShopSettings();
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("Company");
-
-  // Deep link from the "Update available" banner: /settings?tab=Updates
-  useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("tab");
-    if (wanted && (TABS as readonly string[]).includes(wanted)) setTab(wanted as Tab);
-  }, []);
 
   if (isLoading) {
     return <p className="text-sm text-foreground/50">{t("settings.loading")}</p>;
@@ -117,17 +96,12 @@ export default function SettingsPage() {
       </div>
 
       {tab === "Company" && <CompanyTab settings={settings} />}
-      {tab === "Tax & Loyalty" && <TaxLoyaltyTab settings={settings} />}
+      {tab === "Tax" && <TaxTab settings={settings} />}
       {tab === "Receipt" && <ReceiptTab settings={settings} />}
       {tab === "Features" && <FeaturesTab settings={settings} />}
       {tab === "Invoice & signature" && <InvoiceTab settings={settings} />}
-      {tab === "Payments" && <PaymentsTab settings={settings} />}
-      {tab === "Online stores" && <OnlineTab />}
-      {tab === "E-mail reports" && <EmailTab />}
-      {tab === "Integrations" && <IntegrationsTab />}
       {tab === "Password" && <PasswordTab />}
       {tab === "Staff" && <UsersPanel />}
-      {tab === "Updates" && <UpdatesTab />}
     </div>
   );
 }
@@ -218,7 +192,7 @@ function CompanyTab({ settings }: { settings: ShopSettings }) {
   );
 }
 
-function TaxLoyaltyTab({ settings }: { settings: ShopSettings }) {
+function TaxTab({ settings }: { settings: ShopSettings }) {
   const save = useSaver();
   const [form, setForm] = useState(settings);
   const { t } = useTranslation();
@@ -272,50 +246,6 @@ function TaxLoyaltyTab({ settings }: { settings: ShopSettings }) {
             }
           >
             {t("settings.tax.save")}
-          </Button>
-        </div>
-      </Card>
-
-      <Card className="p-6">
-        <h2 className="mb-4 text-base font-semibold text-foreground">{t("settings.loyalty.title")}</h2>
-        <div className="flex flex-col gap-4">
-          <Toggle
-            label={t("settings.loyalty.enable")}
-            description={t("settings.loyalty.enableDesc")}
-            checked={form.loyaltyEnabled}
-            onChange={(v) => setForm((f) => ({ ...f, loyaltyEnabled: v }))}
-          />
-          {form.loyaltyEnabled && (
-            <div className="grid grid-cols-2 gap-4">
-              <Field
-                label={t("settings.loyalty.pointsPerUnit")}
-                type="number"
-                min={0}
-                step="0.01"
-                value={form.pointsPerUnit}
-                onChange={(e) => setForm((f) => ({ ...f, pointsPerUnit: Number(e.target.value) }))}
-              />
-              <Field
-                label={t("settings.loyalty.pointValue")}
-                type="number"
-                min={0}
-                step="0.01"
-                value={form.pointValue}
-                onChange={(e) => setForm((f) => ({ ...f, pointValue: Number(e.target.value) }))}
-              />
-            </div>
-          )}
-          <Button
-            className="self-start"
-            onClick={() =>
-              save({
-                loyaltyEnabled: form.loyaltyEnabled,
-                pointsPerUnit: form.pointsPerUnit,
-                pointValue: form.pointValue,
-              })
-            }
-          >
-            {t("settings.loyalty.save")}
           </Button>
         </div>
       </Card>

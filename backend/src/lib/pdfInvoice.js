@@ -3,13 +3,9 @@
 // QR, serial/warranty table, terms and signature blocks.
 const PDFDocument = require('pdfkit');
 const { usePdfFonts, FONT, FONT_BOLD } = require('./pdfFonts');
-const QRCode = require('qrcode');
 const { readSignature } = require('./signatures');
-const { buildUpiUri } = require('./upi');
 
 const { formatMoney } = require('./format');
-const { usesSpanishInvoices } = require('./region');
-const { supportsUpi } = require('./region');
 const GREEN = '#0d3b28';
 const MUTED = '#66746b';
 const LINE = '#dfe6df';
@@ -44,14 +40,6 @@ async function buildInvoicePdf({ shop, invoice }) {
   // Core fonts have no ₹ glyph; the app's symbol for INR is already "Rs.".
   const money = (n) => formatMoney(sym, n);
 
-  let qrPng = null;
-  const balance = Math.max(0, invoice.dueAmount || 0);
-  if (shop.upiId && supportsUpi(shop) && balance > 0) {
-    qrPng = await QRCode.toBuffer(
-      buildUpiUri({ vpa: shop.upiId, name: shop.shopName, amount: balance, note: invoice.invoiceNumber, ref: invoice.invoiceNumber }),
-      { type: 'png', margin: 1, width: 220, errorCorrectionLevel: 'M' }
-    );
-  }
   const shopSig = readSignature(shop.signatureFile);
 
   return new Promise((resolve, reject) => {
@@ -168,7 +156,6 @@ async function buildInvoicePdf({ shop, invoice }) {
     if (shop.gstEnabled && invoice.taxAmount > 0) {
       trow('VAT (incl.)', money(invoice.taxAmount));
     }
-    if (invoice.loyaltyDiscount > 0) trow(`Loyalty (${invoice.pointsRedeemed} pts)`, `- ${money(invoice.loyaltyDiscount)}`);
     if (invoice.returnValue > 0) trow('Returns', `- ${money(invoice.returnValue)}`);
     if (invoice.creditApplied > 0) trow('Store credit used', `- ${money(invoice.creditApplied)}`);
     const payable = Math.max(0, Math.round((invoice.totalAmount - invoice.returnValue - invoice.creditApplied) * 100) / 100);
@@ -184,12 +171,6 @@ async function buildInvoicePdf({ shop, invoice }) {
     doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('AMOUNT IN WORDS', L, ly);
     doc.font(FONT).fontSize(9).fillColor('#17251d').text(`${sym === 'Rs.' ? 'Rupees' : shop.currencyCode} ${amountInWords(payable)}`, L, ly + 11, { width: W * 0.5 });
     ly = doc.y + 8;
-    if (qrPng) {
-      doc.image(qrPng, L, ly, { width: 76 });
-      doc.font(FONT_BOLD).fontSize(8).fillColor(GREEN).text('Scan to pay balance', L + 84, ly + 20, { width: 120 });
-      doc.font(FONT).fontSize(8).fillColor(MUTED).text(`${shop.upiId}`, L + 84, doc.y, { width: 120 });
-      ly += 82;
-    }
     y = Math.max(ty, ly) + 10;
 
     // ---- warranty table ----

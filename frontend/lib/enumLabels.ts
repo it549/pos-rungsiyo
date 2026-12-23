@@ -8,31 +8,12 @@ export function paymentMethodKey(method: string): TranslationKey | null {
   switch (method) {
     case "CASH":
       return "payment.cash";
-    case "UPI":
-      return "payment.upi";
     case "CARD":
       return "payment.card";
     case "CREDIT":
       return "payment.credit";
     case "DUE_ADJUST":
       return "payment.dueAdjust";
-    default:
-      return null;
-  }
-}
-
-export function orderStatusKey(status: string): TranslationKey | null {
-  switch (status) {
-    case "NEW":
-      return "orderStatus.new";
-    case "PACKING":
-      return "orderStatus.packing";
-    case "READY":
-      return "orderStatus.ready";
-    case "COLLECTED":
-      return "orderStatus.collected";
-    case "CANCELLED":
-      return "orderStatus.cancelled";
     default:
       return null;
   }
@@ -204,7 +185,6 @@ const lower = (v: string) => v.toLowerCase();
 
 export const paymentMethodLabel = labeller(paymentMethodKey, asIs);
 export const roleLabel = labeller(roleKey, asIs);
-export const orderStatusLabel = labeller(orderStatusKey, lower);
 export const purchaseOrderStatusLabel = labeller(purchaseOrderStatusKey, lower);
 export const transferStatusLabel = labeller(transferStatusKey, lower);
 export const warrantyEventLabel = labeller(warrantyEventKey, (v) => v.charAt(0) + v.slice(1).toLowerCase());

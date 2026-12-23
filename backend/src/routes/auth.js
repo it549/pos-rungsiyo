@@ -151,7 +151,7 @@ const createUserSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
   password: z.string().min(8).max(200),
   role: z.enum(['admin', 'cashier']).default('cashier'),
-  permissions: z.array(z.enum(PERMISSIONS)).default(['discount', 'returns', 'customers', 'orders']),
+  permissions: z.array(z.enum(PERMISSIONS)).default(['discount', 'returns', 'customers']),
   maxDiscountPercent: z.number().min(0).max(100).nullable().optional(),
 });
 router.post('/users', requireAuth, requireAdmin, requirePasswordConfirm, async (req, res) => {

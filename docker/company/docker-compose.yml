@@ -1,0 +1,89 @@
+# Rungsiyo POS: PostgreSQL + backend + frontend.
+# Separate from the upstream docker-compose.yml at the repo root: its own project
+# name, image names, network and volumes. It never references "nodedr-pos_data".
+# See README.md in this folder.
+name: rungsiyo-pos
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pos
+      POSTGRES_USER: pos_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in docker/company/.env}
+      TZ: ${TZ:-Asia/Bangkok}
+      PGTZ: ${TZ:-Asia/Bangkok}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    # Not published to the host: only the backend reaches the database.
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1: the temporary server used during first-time setup only
+      # listens on the socket and must not count as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U pos_app -d pos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ../../backend
+    image: rungsiyo-pos-backend:local
+    # exec + init so a stop reaches node at once instead of being killed after 10s.
+    init: true
+    command: ["sh", "-c", "node node_modules/.bin/prisma migrate deploy && exec node src/server.js"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://pos_app:${POSTGRES_PASSWORD}@db:5432/pos"
+      PORT: "4000"
+      TZ: ${TZ:-Asia/Bangkok}
+      FRONTEND_ORIGIN: "${FRONTEND_ORIGIN:-http://localhost:1995}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      # 2 when Caddy (--profile https) sits in front of the frontend.
+      TRUST_PROXY_HOPS: "${TRUST_PROXY_HOPS:-1}"
+    # Session secret, signatures and product images.
+    volumes:
+      - app_data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ../../frontend
+      args:
+        BACKEND_URL: "http://backend:4000"
+    image: rungsiyo-pos-frontend:local
+    restart: unless-stopped
+    ports:
+      # This machine only by default: whoever opens a new system first creates
+      # the admin account. Set BIND_ADDRESS=0.0.0.0 afterwards for LAN use.
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-1995}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # HTTPS front door, needed for camera scanning from a phone or tablet.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    profiles: [https]
+    ports:
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ../../Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - frontend
+
+volumes:
+  db_data:
+  app_data:
+  caddy_data:

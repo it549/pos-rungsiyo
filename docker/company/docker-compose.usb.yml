@@ -1,0 +1,8 @@
+# Direct-USB receipt printer. Linux hosts only; add with a second -f flag.
+services:
+  backend:
+    volumes:
+      - /dev/bus/usb:/dev/bus/usb
+    device_cgroup_rules:
+      - 'c 189:* rmw'
+      - 'c 180:* rmw'

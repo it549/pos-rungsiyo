@@ -85,7 +85,7 @@ router.get('/tax-codes/search', async (req, res) => {
   const results = await prisma.taxCode.findMany({
     where: {
       ...(type ? { type } : {}),
-      OR: [{ code: { startsWith: q } }, { description: { contains: q } }],
+      OR: [{ code: { startsWith: q } }, { description: { contains: q, mode: 'insensitive' } }],
     },
     take: 20,
     orderBy: { code: 'asc' },

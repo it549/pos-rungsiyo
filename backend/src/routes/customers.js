@@ -20,7 +20,7 @@ const customerSchema = z.object({
 router.get('/', async (req, res) => {
   const q = (req.query.q || '').toString().trim();
   const customers = await prisma.customer.findMany({
-    where: q ? { OR: [{ name: { contains: q } }, { phone: { contains: q } }] } : undefined,
+    where: q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { phone: { contains: q, mode: 'insensitive' } }] } : undefined,
     orderBy: { createdAt: 'desc' },
     take: 500,
   });

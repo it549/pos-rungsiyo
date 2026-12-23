@@ -6,6 +6,7 @@ const { defineConfig } = require('prisma/config');
 module.exports = defineConfig({
   schema: 'prisma/schema.prisma',
   datasource: {
-    url: process.env.DATABASE_URL || 'file:./data/pos.db',
+    // PostgreSQL. No default on purpose: set DATABASE_URL explicitly.
+    url: process.env.DATABASE_URL || 'postgresql://invalid:invalid@127.0.0.1:1/invalid',
   },
 });

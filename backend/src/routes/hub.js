@@ -66,7 +66,7 @@ views.get('/overview', async (req, res) => {
 // GET /api/hub/inventory?q= — one row per product with each branch's stock.
 views.get('/inventory', async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 80);
-  const rows = await prisma.branchStock.findMany({ where: q ? { OR: [{ name: { contains: q } }, { barcode: { contains: q } }] } : undefined, take: 5000, orderBy: { name: 'asc' } });
+  const rows = await prisma.branchStock.findMany({ where: q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { barcode: { contains: q, mode: 'insensitive' } }] } : undefined, take: 5000, orderBy: { name: 'asc' } });
   const byCode = new Map();
   for (const r of rows) {
     const e = byCode.get(r.barcode) || { barcode: r.barcode, name: r.name, category: r.category, branches: {} };

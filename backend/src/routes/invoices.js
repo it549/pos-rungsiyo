@@ -43,7 +43,7 @@ router.post('/', async (req, res) => {
 router.get('/', async (req, res) => {
   const q = (req.query.q || '').toString().trim();
   const where = q
-    ? { OR: [{ invoiceNumber: { contains: q } }, { customerName: { contains: q } }, { customerPhone: { contains: q } }] }
+    ? { OR: [{ invoiceNumber: { contains: q, mode: 'insensitive' } }, { customerName: { contains: q, mode: 'insensitive' } }, { customerPhone: { contains: q, mode: 'insensitive' } }] }
     : undefined;
   const invoices = await prisma.invoice.findMany({ where, orderBy: { createdAt: 'desc' }, take: 300 });
   res.json(invoices);

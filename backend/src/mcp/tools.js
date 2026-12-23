@@ -47,7 +47,7 @@ function registerTools(server, { apiKey, scopes, baseUrl }) {
         const q = query?.trim();
         const rows = await prisma.product.findMany({
           // SKU-linked products only — same exposure rule as the REST API.
-          where: { sku: { not: null }, ...(q ? { OR: [{ name: { contains: q } }, { category: { contains: q } }, { sku: q }, { barcode: q }] } : {}) },
+          where: { sku: { not: null }, ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { category: { contains: q, mode: 'insensitive' } }, { sku: q }, { barcode: q }] } : {}) },
           orderBy: { name: 'asc' },
           take: limit,
         });

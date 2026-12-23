@@ -44,7 +44,7 @@ async function buildSnapshot(shop) {
   const [products, invoices, costs] = await Promise.all([
     prisma.product.findMany({ select: { barcode: true, name: true, category: true, stock: true, sellingPrice: true } }),
     prisma.invoice.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true, totalAmount: true, taxAmount: true } }),
-    prisma.$queryRaw`SELECT i.createdAt AS at, ii.costPrice * ii.quantity AS cost FROM InvoiceItem ii JOIN Invoice i ON i.id = ii.invoiceId WHERE i.createdAt >= ${since}`,
+    prisma.$queryRaw`SELECT i."createdAt" AS "at", ii."costPrice" * ii."quantity" AS "cost" FROM "InvoiceItem" ii JOIN "Invoice" i ON i."id" = ii."invoiceId" WHERE i."createdAt" >= ${since}`,
   ]);
   const days = new Map();
   const slot = (d) => {

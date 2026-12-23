@@ -64,7 +64,7 @@ router.get('/products', requireApiKey({ scope: 'products:read' }), async (req, r
     const d = new Date(String(req.query.updatedSince));
     if (!Number.isNaN(d.getTime())) where.updatedAt = { gt: d };
   }
-  if (req.query.q) where.name = { contains: String(req.query.q).slice(0, 80) };
+  if (req.query.q) where.name = { contains: String(req.query.q).slice(0, 80), mode: 'insensitive' };
   const [products, total] = await Promise.all([
     prisma.product.findMany({ where, orderBy: { id: 'asc' }, take: limit, skip: offset }),
     prisma.product.count({ where }),

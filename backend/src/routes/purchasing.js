@@ -64,9 +64,10 @@ router.delete('/suppliers/:id', wrap(async (req, res) => {
 // suggested quantity that brings stock back to twice the reorder point.
 router.get('/reorder', wrap(async (req, res) => {
   const rows = await prisma.$queryRaw`
-    SELECT p.id, p.name, p.stock, p.reorderPoint, p.purchasePrice, p.unit, p.supplierId, s.name AS supplierName
-    FROM Product p LEFT JOIN Supplier s ON s.id = p.supplierId
-    WHERE p.reorderPoint > 0 AND p.stock <= p.reorderPoint ORDER BY s.name, p.name`;
+    SELECT p."id" AS "id", p."name" AS "name", p."stock" AS "stock", p."reorderPoint" AS "reorderPoint", p."purchasePrice" AS "purchasePrice",
+           p."unit" AS "unit", p."supplierId" AS "supplierId", s."name" AS "supplierName"
+    FROM "Product" p LEFT JOIN "Supplier" s ON s."id" = p."supplierId"
+    WHERE p."reorderPoint" > 0 AND p."stock" <= p."reorderPoint" ORDER BY s."name", p."name"`;
   const groups = new Map();
   for (const r of rows) {
     const key = r.supplierId ?? 0;

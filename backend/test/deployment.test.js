@@ -33,12 +33,14 @@ test('webhooks are not throttled by address: unsigned floods get 401, never 429'
 test('a card-terminal payment can pay for one bill only (unique index on Invoice.paymentRef)', async () => {
   const srv = await startServer(0);
   try {
-    const Database = require('better-sqlite3');
-    const db = new Database(srv.dbPath, { readonly: true });
-    const idx = db.prepare("PRAGMA index_list('Invoice')").all();
-    const cols = (name) => db.prepare(`PRAGMA index_info('${name}')`).all().map((c) => c.name);
-    const hasUniquePaymentRef = idx.some((i) => i.unique === 1 && cols(i.name).join() === 'paymentRef');
-    db.close();
+    const { Client } = require('pg');
+    const db = new Client({ connectionString: srv.dbUrl });
+    await db.connect();
+    const { rows } = await db.query(
+      "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'Invoice'",
+    );
+    await db.end();
+    const hasUniquePaymentRef = rows.some((r) => /CREATE UNIQUE INDEX .* \(\"paymentRef\"\)/.test(r.indexdef));
     assert.ok(hasUniquePaymentRef);
   } finally {
     srv.stop();

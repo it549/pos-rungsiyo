@@ -115,7 +115,7 @@ router.get('/', async (req, res) => {
   const q = (req.query.q || '').toString().trim();
   const products = await prisma.product.findMany({
     where: q
-      ? { OR: [{ name: { contains: q } }, { barcode: { contains: q } }, { category: { contains: q } }] }
+      ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { barcode: { contains: q, mode: 'insensitive' } }, { category: { contains: q, mode: 'insensitive' } }] }
       : undefined,
     orderBy: { name: 'asc' },
     take: Math.min(Number(req.query.limit) || 2000, 5000),

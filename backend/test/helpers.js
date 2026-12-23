@@ -1,8 +1,12 @@
-// Spins up the real backend against a throwaway SQLite file for API tests.
+// Spins up the real backend against a throwaway PostgreSQL database for API tests.
+// Needs TEST_DATABASE_ADMIN_URL: a postgresql:// URL for a role that may CREATE/DROP
+// DATABASE (for example the S1.1 container). Each server gets its own database.
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { randomBytes } = require('crypto');
+const { Client } = require('pg');
 
 // Test files run in parallel, so fixed ports collide; the port argument is only a hint.
 function freePort() {
@@ -19,8 +23,19 @@ function freePort() {
 async function startServer(_portHint, extraEnv = {}) {
   const port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodedr-test-'));
-  const env = { ...process.env, DATABASE_URL: `file:${path.join(dir, 't.db')}`, PORT: String(port), JWT_SECRET: 'test-secret-test-secret-test-secret', NODE_ENV: 'test', ...extraEnv };
-  execFileSync(process.execPath, ['node_modules/.bin/prisma', 'migrate', 'deploy'], { env, cwd: path.join(__dirname, '..'), stdio: 'pipe' });
+  const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
+  if (!adminUrl) throw new Error('TEST_DATABASE_ADMIN_URL is required to run API tests against PostgreSQL');
+  const dbName = `pos_test_${randomBytes(6).toString('hex')}`;
+  const withAdmin = async (fn) => {
+    const c = new Client({ connectionString: adminUrl });
+    await c.connect();
+    try { return await fn(c); } finally { await c.end(); }
+  };
+  await withAdmin((c) => c.query(`CREATE DATABASE "${dbName}"`));
+  const dbUrl = new URL(adminUrl);
+  dbUrl.pathname = `/${dbName}`;
+  const env = { ...process.env, DATABASE_URL: dbUrl.toString(), PORT: String(port), JWT_SECRET: 'test-secret-test-secret-test-secret', NODE_ENV: 'test', ...extraEnv };
+  execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { env, cwd: path.join(__dirname, '..'), stdio: 'pipe' });
   const child = spawn(process.execPath, ['src/server.js'], { env, cwd: path.join(__dirname, '..'), stdio: 'pipe' });
   let log = '';
   child.stdout.on('data', (d) => (log += d));
@@ -35,11 +50,13 @@ async function startServer(_portHint, extraEnv = {}) {
   }
   return {
     base,
-    dbPath: path.join(dir, 't.db'),
+    dbName,
+    dbUrl: dbUrl.toString(),
     log: () => log,
-    stop: () => {
+    stop: async () => {
       child.kill();
       fs.rmSync(dir, { recursive: true, force: true });
+      await withAdmin((c) => c.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`)).catch(() => {});
     },
   };
 }

@@ -16,6 +16,22 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The API tests create and drop their own databases on this server.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only-password@127.0.0.1:5432/postgres
+      TEST_DATABASE_ADMIN_URL: postgresql://postgres:ci-only-password@127.0.0.1:5432/postgres
     defaults:
       run:
         working-directory: backend
@@ -28,9 +44,7 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npx prisma generate
-        env:
-          DATABASE_URL: file:./ci.db
-      # Test files share fixed ports, so they must not run in parallel.
+      # One test file at a time keeps the load on the runner predictable.
       - run: node --test --test-concurrency=1 "test/*.test.js"
 
   frontend:

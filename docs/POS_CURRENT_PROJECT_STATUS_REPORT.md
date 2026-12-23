@@ -7,6 +7,12 @@
 
 ---
 
+> **อัปเดต 2026-12-23 (หลังรายงานฉบับตรวจ 2026-12-22):** เนื้อหาด้านล่างเป็นภาพ ณ 2026-12-22 ยกเว้นจุดที่แก้แล้วตามนี้
+> - S1.1 (PostgreSQL environment) **เสร็จและ commit แล้ว** (`11f5dec`, ไฟล์ใน `docker/postgres/` แยกจาก `docker-compose.yml` เดิม ใช้ volume ใหม่ `nodedr-pos-pg_pos_pg_data`) — §9, §11 (B4, B5) และ §12–§13 ที่เสนอ S1.1 เป็นงานถัดไป **ล้าสมัยแล้ว**
+> - เอกสาร Phase 1 ทั้ง 10 ไฟล์ commit แล้ว (`73e51ad`); `develop` merge S1.1 แล้วและ push ขึ้น `origin/develop` ที่ `6b9847a`; base branch คือ `develop` ดังนั้น B5 ตัดสินแล้ว
+> - ข้อความใน §2 ที่ว่า `PROJECT_CONTEXT.md` บน `develop` เป็น "ฉบับเก่า" **ไม่ถูกต้อง**: เนื้อหาเหมือนกับ working tree ทุกบรรทัด ต่างกันเฉพาะ padding ของตาราง Markdown (ตรวจแล้วหลังตัด whitespace diff = 0)
+> - ลบ worktree/branch ของ S1.1 และงานเอกสารแล้ว เหลือ worktree 1.2b
+
 ## 1. Executive Summary
 
 1. **โค้ดในโปรเจกต์คือ NodeDR POS ต้นฉบับ (v1.7.0) ทั้งหมด — ยังไม่มีการพัฒนาโค้ดเฉพาะของบริษัทแม้แต่บรรทัดเดียว** `[GIT]` commit `fac750c` ("initial project setup based on NodeDR POS") ต่อจากประวัติ upstream; ไฟล์ที่เพิ่มเข้ามาหลังจากนั้นเป็น **เอกสารเท่านั้น** (10 ไฟล์ untracked + `PROJECT_CONTEXT.md` ใน commit `ee51191` บน `develop` เฉพาะเครื่อง)
@@ -34,7 +40,7 @@
 | Docker (read-only `docker ps`) | `nodedr-pos-{frontend,backend,updater}` Up 6 ชั่วโมง — เป็น image ต้นฉบับ upstream ไม่ได้ build จาก checkout นี้ (ตามที่บันทึกใน Phase 1.2) |
 
 **ข้อสังเกตด้าน Git (ต้องให้ผู้ใช้ตัดสิน — ไม่ได้แก้ไข):**
-- `develop` (เครื่อง) = `fac750c` + `ee51191` ซึ่งเพิ่มเฉพาะ `PROJECT_CONTEXT.md` **ฉบับเก่า** (414 บรรทัด); ไฟล์ใน working tree ปัจจุบันเป็นฉบับที่อัปเดตแล้ว (มี §0 Architecture Decisions, §13 DB assessment) และต่างจากฉบับบน `develop` `[GIT diff]` — จึงยังไม่มีเอกสารฉบับล่าสุดอยู่ใน commit ใดเลย
+- `develop` (เครื่อง) = `fac750c` + `ee51191` ซึ่งเพิ่ม `PROJECT_CONTEXT.md` (414 บรรทัด, มี §0 Architecture Decisions และ §13 DB assessment อยู่แล้ว); ไฟล์ใน working tree **มีเนื้อหาเหมือนกัน** และต่างกันเฉพาะ padding ของตาราง Markdown (แก้ไขจากรายงานฉบับแรกที่เขียนว่า "ฉบับเก่า/ต่างกัน" — ไม่ถูกต้อง) ดังนั้นเนื้อหา `PROJECT_CONTEXT.md` ไม่สูญหาย; ส่วน Business Decisions ที่อนุมัติ (C-01..C-19) อยู่ใน `docs/PHASE_1_4_BUSINESS_DECISION_REGISTER.md` ไม่ใช่ใน `PROJECT_CONTEXT.md`
 - งานทั้งหมดตั้งแต่ Phase 1.2 อยู่ในสถานะ untracked (เสี่ยงสูญหายหากลบ working tree)
 - `develop` ไม่ใช่ `fac750c` ตามที่เคยระบุในงานก่อนหน้า (U-10 ใน Decision Register)
 
@@ -172,7 +178,7 @@ API ทั้งหมด ~138 handler ใน `backend/src/routes/*` (GET 77, PO
 
 - S0 ทั้ง 54 รายการยัง `NOT_STARTED` — ยังไม่ได้ส่ง Proposed Contract ให้ทีม Warehouse, ยังไม่ได้ขอบิลตัวอย่างจากบัญชี, ยังไม่ทราบรุ่นอุปกรณ์
 - เอกสารมีความไม่สอดคล้องภายในที่รอแก้ (OQ-01..03 ใน S0 checklist: รหัสอ้างอิง C-17/C-18, P-09, ตัวยึด `U-xx`)
-- ไฟล์งานทั้งหมดยัง untracked และ `PROJECT_CONTEXT.md` ฉบับล่าสุดยังไม่ได้ commit
+- ~~ไฟล์งานทั้งหมดยัง untracked และ `PROJECT_CONTEXT.md` ฉบับล่าสุดยังไม่ได้ commit~~ (แก้แล้ว 2026-12-23: เอกสาร 10 ไฟล์ commit ที่ `73e51ad`; `PROJECT_CONTEXT.md` อยู่ใน `develop` อยู่แล้วที่ `ee51191`)
 - Cleanup 3 รายการที่อนุมัติ (Verifactu, Hub Sync, GST อินเดีย — C-16) **ยังไม่ได้ทำ**
 - Worktree 1.2b ยังไม่ถูกลบ
 
@@ -217,7 +223,7 @@ API ทั้งหมด ~138 handler ใน `backend/src/routes/*` (GET 77, PO
 |---|---|---|---|
 | 0 | **Housekeeping Git**: ตัดสิน base branch + commit เอกสาร (ต้องมีคำสั่งคุณ) | ต้องอนุมัติ | — |
 | 0‖ | **S0 คู่ขนาน (ไม่ใช่โค้ด)**: ส่ง WC ให้ Warehouse (S0.2-17), ขอบิลตัวอย่าง+นัดบัญชี (S0.3-09/01..04), ขอรุ่นอุปกรณ์ (S0.4-10), Docker license/volume (S0.4-09/16) | ทันที | ผู้ใช้ประสานบุคคลภายนอก |
-| 1 | **S1.1 PostgreSQL Environment** | ได้เมื่ออนุมัติ B4/B5 | S0.4-09, S0.4-16 ควรตอบก่อน |
+| 1 | **S1.1 PostgreSQL Environment** *(เสร็จแล้ว 2026-12-22)* | ได้เมื่ออนุมัติ B4/B5 | S0.4-09, S0.4-16 ควรตอบก่อน |
 | 2 | S1 ต่อ: Prisma→PostgreSQL, Decimal, harness ที่ portable, roles/seed ชั่วคราว | หลัง S1.1 | S0.3-03 (scale) หรือยอมรับค่าชั่วคราว |
 | 3 | S2 Warehouse Adapter + **Mock** + reservation/outbox/recovery + tests failure scenario | หลัง S1; ใช้ Mock ได้ก่อนของจริง | ร่าง contract ที่ลงมติเบื้องต้น |
 | 4 | Cleanup 3 รายการที่อนุมัติ (C-16) — แยก commit ต่อ module | ขนานกับ 2–3 ได้ (ต้องสั่งแยก) | ตรวจ dependency ก่อน (`lib/verifactu/qr.js` ฯลฯ) |
@@ -227,7 +233,7 @@ API ทั้งหมด ~138 handler ใน `backend/src/routes/*` (GET 77, PO
 
 ---
 
-## 13. Recommended Next Task
+## 13. Recommended Next Task (ณ 2026-12-22 — **S1.1 เสร็จแล้ว** ดูหมายเหตุอัปเดตด้านบน; ส่วนนี้เก็บไว้เป็นบันทึกข้อเสนอเดิม)
 
 ### Task: **S1.1 — เตรียมสภาพแวดล้อม PostgreSQL แบบแยกจากระบบเดิม (ยังไม่เปลี่ยน app code)**
 > (คำนิยามนี้เป็น **ข้อเสนอ** เพราะ Roadmap ไม่ได้แบ่ง S1 เป็น S1.1 — OQ-06)

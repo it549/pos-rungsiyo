@@ -63,7 +63,7 @@
 | 2 | **Product Lookup** | Backend → Product Cache (`product_barcodes.code`) | ไม่ (cache) | ไม่พบ → `GET /barcodes/{code}` (WC 3.2) ถ้า Warehouse ไม่พร้อม: แสดง "ไม่พบ (ตรวจสอบกับ Warehouse ไม่ได้ขณะนี้)" |
 | 3 | **Add to Cart** | Browser/Backend | ไม่ | ตะกร้ายังไม่ล็อกสต็อก; แสดงสต็อกสำเนา + เวลาซิงก์ (advisory); stale > 10 นาทีเตือน ไม่บล็อก (D-10) |
 | 4 | **Check Price** | Backend (กฎ VAT/ราคา) | ไม่ | ราคาจาก cache; ถ้า `source_version` เปลี่ยนที่ขั้นจอง → `PRODUCT_CHANGED` |
-| 5 | **Price Override** | Backend + สิทธิ์ `price.override` + step-up | ไม่ | บันทึก `price_adjustments` + audit; เกินเพดาน → ต้องผู้อนุมัติ (D-03, P-09) |
+| 5 | **Price Override** | Backend + สิทธิ์ `price.override` + step-up | ไม่ | บันทึก `price_adjustments` + audit; เกินเพดาน → ต้องผู้อนุมัติ (D-03) |
 | 6 | **Discount** | Backend + สิทธิ์ `discount.apply` + `max_discount_percent` | ไม่ | ลำดับก่อน/หลัง VAT = PENDING Accounting (D-01/D-02) |
 | 7 | **Stock Availability** | Backend → WC 3.3 | ใช่ (non-binding) | เป็นการเตือนล่วงหน้าเท่านั้น ใช้ข้ามได้ถ้า Warehouse ช้า (ไม่ถือเป็นการยืนยัน) |
 | 8 | **Stock Reservation** | Backend → WC 3.4 (จากปุ่ม "ชำระเงิน") | **ใช่ (บังคับ)** | T1 บันทึกเจตนาก่อน → HTTP → T2. ล้มเหลว: `INSUFFICIENT_STOCK` → กลับตะกร้า; ผลไม่ทราบ → `UNKNOWN` + resolver (WC S1). Warehouse ไม่พร้อม → **บล็อกการชำระเงิน** (C-05) |

@@ -54,7 +54,7 @@ Entry: G-A, (G-I seed)
 - PostgreSQL ใน Docker Compose (service เพิ่ม — ต้องอนุมัติ/ไม่อยู่ใน Phase 1.4), Prisma เปลี่ยน provider/adapter, baseline migration ใหม่ (DBD §3), `Float → Decimal` ทุกโมเดล, ปรับ `round2`/`pricing.js` ให้ใช้ Decimal library (เช่น decimal.js — เลือกตอน implement)
 - roles/permissions, payment_methods, document_sequences, terminals, audit_logs, idempotency_records, warehouse_integration_logs, warehouse_outbox, sync tables (โครงสร้าง; ยังไม่มี logic)
 - ปรับ test harness สำหรับ Postgres (Testcontainers/compose) + แก้ portability
-- **Out:** ไม่ import SQLite (C-18)
+- **Out:** ไม่ import SQLite (C-17)
 Exit: migrate ผ่าน, ชุดทดสอบเดิมที่ยังเกี่ยวข้องผ่านบน Postgres, constraint tests (DBD §4)
 ความเสี่ยง: Float→Decimal กระทบ ~204 จุด `round2` / 12 ไฟล์ — ต้อง regression ด้วย golden data
 
@@ -134,7 +134,7 @@ Entry: G-K
 | **Must Have** (ขายจริงไม่ได้ถ้าไม่มี) | S0 spikes · S1 Postgres+Decimal+โครงสร้าง · S2 Warehouse adapter/reservation/recovery · S3 Product Cache+barcode+sync · S4 VAT incl/excl + ส่วนลด + override ที่ควบคุมสิทธิ์ · S5 Checkout+Payment(CASH/BANK_TRANSFER)+cancel/refund พื้นฐาน · S6 Local Print Agent + ใบเสร็จไทยสั้น + ลิ้นชัก · Audit ขั้นต่ำสำหรับ override/discount/void/refund · Backup/restore · Cleanup 3 รายการ · UAT |
 | **Should Have** | S7 Supplier/PO ผูก Warehouse receiving · S8 Serial/Warranty (คงของเดิมให้ทำงานบนสถาปัตยกรรมใหม่) · S9 รายงาน/Audit viewer/retention · หน้า Reconciliation ที่สมบูรณ์ · structured logging + health dashboard · แยก roles ละเอียด · ใบกำกับภาษีเต็มรูป (ถ้าธุรกิจต้องการ — P-05) |
 | **Could Have** | ราคาหลายระดับ (ขายส่ง/ปลีก — P-02) · หลายหน่วยนับ (P-03) · เครดิต/ค้างชำระ (P-06) · ชำระหลายวิธี/แยกจ่าย (UI) · Webhook push จาก Warehouse · ยืนยันสลิปโอนอัตโนมัติ · Customer-facing display · โหมดออฟไลน์เต็มรูป (**ไม่อยู่ในขอบเขตตาม Policy A**) · HTTPS ภายใน LAN เต็มรูป · พอร์ทัลลูกค้า/ออนไลน์ออเดอร์ (ตัดสินคงหรือไม่ — P-11) |
-| **Won't (ตอนนี้)** | Offline sale queue (C-06) · การเข้า DB ของ Warehouse ตรง (C-02) · การย้ายข้อมูล SQLite (C-18) |
+| **Won't (ตอนนี้)** | Offline sale queue (C-06) · การเข้า DB ของ Warehouse ตรง (C-02) · การย้ายข้อมูล SQLite (C-17) |
 
 > หมายเหตุ: "ราคาขายส่ง" เป็นบริบทธุรกิจ (ปลีก/ส่ง) — หากเป็นข้อกำหนดจริงให้ยกเป็น **Must** ของ S4 (P-02 รอ Business Owner)
 

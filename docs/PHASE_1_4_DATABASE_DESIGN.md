@@ -9,8 +9,8 @@
 2. **Warehouse เป็นเจ้าของ:** สินค้า master, สต็อก, reservation, การรับของ — POS เก็บเพียง **Product Cache** (C-04)
 3. **Product Cache ≠ Stock Master:** ตารางสินค้าใน POS เก็บ `cached_stock_qty` + `cached_stock_as_of` (advisory) — **ห้ามมีโค้ดใด ๆ ใน POS เขียนค่านี้นอกจาก sync job** และห้ามใช้ตัดสินขาย (C-05). ชื่อคอลัมน์ต้องสื่อว่าเป็นสำเนา (ไม่ใช้ `stock` เฉย ๆ เหมือน `Product.stock` เดิม)
 4. **เงินเป็น `numeric` เสมอ** (ไม่มี float) — C-14
-5. **เก็บของเดิมที่จำเป็น:** ชื่อ model เดิม `Invoice`/`InvoiceItem` คงไว้เป็น Sale/SaleItem เชิงตรรกะ (ลดความเสี่ยง migrate โค้ด); `Supplier`, `PurchaseOrder`(+Item), `SerialUnit`, `SerialEvent` (ใช้เป็น Warranty/Claim), `Customer`, `Store/Shop settings` คงไว้ (C-17, C-18)
-6. **ข้อมูล SQLite เดิมเป็นข้อมูลทดสอบ ไม่ย้ายเข้า PostgreSQL** (C-18); ไฟล์เดิมต้องไม่ถูกลบ
+5. **เก็บของเดิมที่จำเป็น:** ชื่อ model เดิม `Invoice`/`InvoiceItem` คงไว้เป็น Sale/SaleItem เชิงตรรกะ (ลดความเสี่ยง migrate โค้ด); `Supplier`, `PurchaseOrder`(+Item), `SerialUnit`, `SerialEvent` (ใช้เป็น Warranty/Claim), `Customer`, `Store/Shop settings` คงไว้ (C-18)
+6. **ข้อมูล SQLite เดิมเป็นข้อมูลทดสอบ ไม่ย้ายเข้า PostgreSQL** (C-17); ไฟล์เดิมต้องไม่ถูกลบ
 7. **ไม่ถือ DB transaction ข้ามการเรียก HTTP** (TA §Transaction Boundaries)
 
 ## 1. Convention
@@ -18,7 +18,7 @@
 |---|---|---|
 | PK | `id uuid` (default `gen_random_uuid()`), เฉพาะตารางอ้างอิงขนาดเล็ก (role, payment_method) ใช้ `smallint` ก็ได้ | PROPOSED |
 | เวลา | `timestamptz` (UTC); `created_at`, `updated_at` ทุกตาราง | PROPOSED |
-| เงิน (รวมบรรทัด/บิล/ชำระ) | `numeric(14,2)` | PROPOSED — scale ขั้นสุดท้ายรอ **P-Accounting** (U/ P-04 ฯ) |
+| เงิน (รวมบรรทัด/บิล/ชำระ) | `numeric(14,2)` | PROPOSED — scale ขั้นสุดท้ายรอ **C-10** (ฝ่ายบัญชีเป็นผู้กำหนดกฎ/วิธีปัดเศษ; เลขที่บิลดู P-04) |
 | ราคาต่อหน่วย/ต้นทุน | `numeric(14,4)` | PROPOSED |
 | จำนวน | `numeric(18,3)` | PROPOSED (P-03 หน่วยนับ) |
 | อัตราภาษี/เปอร์เซ็นต์ | `numeric(7,4)` | PROPOSED |
@@ -63,13 +63,13 @@
 
 | ตาราง | คอลัมน์สำคัญ | Key/Constraint |
 |---|---|---|
-| `users` | `id`, `username`, `display_name`, `password_hash` (bcrypt), `token_version int`, `is_active bool`, `max_discount_percent numeric(7,4)`, `max_price_override_percent numeric(7,4) NULL` (ใหม่; P-09), `last_login_at` | PK id · UQ `lower(username)` · IX `is_active` |
+| `users` | `id`, `username`, `display_name`, `password_hash` (bcrypt), `token_version int`, `is_active bool`, `max_discount_percent numeric(7,4)`, `max_price_override_percent numeric(7,4) NULL` (ใหม่; เพดานตาม D-03), `last_login_at` | PK id · UQ `lower(username)` · IX `is_active` |
 | `roles` | `id`, `code` (ADMIN/MANAGER?/CASHIER/…), `name` | PK · UQ `code` — รายชื่อบทบาทจริง **PENDING (P-07)** |
 | `permissions` | `id`, `code` (เช่น `sale.create`, `price.override`, `discount.apply`, `sale.void`, `refund.approve`, `inventory.view`, `purchasing.manage`, `report.view`, `settings.manage`, `reconcile.resolve`) | PK · UQ `code` |
 | `role_permissions` | `role_id`, `permission_id` | PK (role_id, permission_id) · FK ทั้งสอง `ON DELETE CASCADE` |
 | `user_roles` | `user_id`, `role_id` | PK (user_id, role_id) · FK |
 
-หมายเหตุ: แทนที่ comma-string ด้วยตารางสิทธิ์ (Gap G-auth, 1.3). Session = JWT cookie เดิม (30 วัน + `token_version`) คงไว้; **ค่าอายุ session จริงสำหรับหน้าร้าน PENDING** (P-09). Step-up `requirePasswordConfirm` คงไว้ใช้กับ override/void/refund. `franchisor` role ของเดิม **PENDING ว่าจะคงหรือไม่ (P-11)** — ห้ามลบก่อนอนุมัติ
+หมายเหตุ: แทนที่ comma-string ด้วยตารางสิทธิ์ (Gap G-auth, 1.3). Session = JWT cookie เดิม (30 วัน + `token_version`) คงไว้; **ค่าอายุ session จริงสำหรับหน้าร้าน PENDING** (ไม่มีรหัสใน DR — OQ-02). Step-up `requirePasswordConfirm` คงไว้ใช้กับ override/void/refund. `franchisor` role ของเดิม **PENDING ว่าจะคงหรือไม่ (P-11)** — ห้ามลบก่อนอนุมัติ
 
 ### 3.2 Products (Cache) และ Product Barcodes
 | ตาราง | คอลัมน์ | Key/Constraint |
@@ -147,7 +147,7 @@
 
 | ตาราง | การเปลี่ยนแปลง |
 |---|---|
-| `suppliers` | คงเดิม; แปลง Float→numeric (ถ้ามีเงิน), เพิ่ม `warehouse_supplier_ref NULL` (PENDING ถ้า Warehouse มี master ผู้ขาย — U-xx) |
+| `suppliers` | คงเดิม; แปลง Float→numeric (ถ้ามีเงิน), เพิ่ม `warehouse_supplier_ref NULL` (PENDING ถ้า Warehouse มี master ผู้ขาย — ยังไม่มีรหัสใน DR, ตรวจในงาน S0.2) |
 | `purchase_orders` | คงเดิม; เพิ่ม `po_number UQ`, `status CK(DRAFT,SENT,PARTIALLY_RECEIVED,RECEIVED,CLOSED,CANCELLED)`, `warehouse_po_ref NULL` |
 | `purchase_order_items` | `ordered_qty numeric(18,3)`, `unit_cost numeric(14,4)`, **`received_qty numeric(18,3)` (อัปเดตจากข้อมูลที่ Warehouse รายงานเท่านั้น)**, `warehouse_product_id` |
 | `goods_receipt_refs` (ใหม่) | `id`, `po_id FK`, `warehouse_receipt_id UQ`, `received_at`, `payload jsonb` — บันทึกอ้างอิงการรับของจาก Warehouse (ถ้า D-05 ตัวเลือก 1 ได้รับอนุมัติ) |
@@ -266,7 +266,7 @@
 | SQLite WAL, `@prisma/adapter-better-sqlite3` | PostgreSQL | MODIFY |
 
 ## 8. Migration Strategy (ข้อเสนอ — ยังไม่ทำ)
-1. สร้าง DB ใหม่ใน PostgreSQL แบบ greenfield; **ไม่ import ข้อมูล SQLite** (C-18); ไฟล์ SQLite/volume `nodedr-pos_data` คงไว้
+1. สร้าง DB ใหม่ใน PostgreSQL แบบ greenfield; **ไม่ import ข้อมูล SQLite** (C-17); ไฟล์ SQLite/volume `nodedr-pos_data` คงไว้
 2. Prisma migration ชุดใหม่ (baseline ใหม่) แทนที่จะแปลง migration เดิม (ของเดิมเป็น SQLite dialect) — ต้องตัดสินกับทีมก่อน
 3. Seed: roles/permissions/payment_methods/document_sequences/terminals; **ไม่ seed สินค้า** (มาจาก sync)
 4. ทดสอบ: Testcontainers หรือ Postgres ใน Docker Compose สำหรับ integration tests (ชุดทดสอบเดิม spawn SQLite ชั่วคราว — `test/helpers.js` — ต้องปรับ; ปัญหา Windows portability ที่พบใน 1.2b ต้องแก้ด้วยในงาน Foundation)

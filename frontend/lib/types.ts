@@ -1,6 +1,6 @@
-export type Role = "admin" | "cashier" | "franchisor";
+export type Role = "admin" | "cashier";
 
-export type Permission = "discount" | "returns" | "reports" | "inventory" | "customers" | "orders" | "purchasing";
+export type Permission = "discount" | "returns" | "reports" | "inventory" | "customers" | "purchasing";
 
 export interface AuthUser {
   id: number;
@@ -26,11 +26,7 @@ export interface ShopSettings {
   currencySymbol: string;
   gstEnabled: boolean;
   gstNumber: string | null;
-  panNumber: string | null;
   defaultTaxRate: number;
-  loyaltyEnabled: boolean;
-  pointsPerUnit: number;
-  pointValue: number;
   receiptHeader: string | null;
   receiptFooter: string;
   showGst: boolean;
@@ -43,26 +39,17 @@ export interface ShopSettings {
   signatureFile: string | null;
   signatoryName: string | null;
   invoiceLayout: "receipt" | "a4";
-  upiId: string | null;
   termsText: string | null;
   cashDrawer: boolean;
   serialTracking: boolean;
-  terminalProvider: "none" | "stripe" | "square";
-  fxRates: string | null;
-  reportEmail: string | null;
-  reportFrequency: "off" | "daily" | "weekly";
-  syncRole: "none" | "branch" | "hub";
 }
 
 export interface Product {
   id: number;
   barcode: string;
-  // Links this product to an external system (e.g. an e-commerce
-  // storefront) over the External Stock API — see Settings > Integrations.
   sku: string | null;
   name: string;
   category: string | null;
-  hsn: string | null;
   unit: string | null;
   purchasePrice: number;
   sellingPrice: number;
@@ -80,35 +67,11 @@ export interface Product {
   updatedAt: string;
 }
 
-// A credential for an external system to call the External Stock API.
-// Never carries the plaintext key or webhook secret except right after
-// creation/rotation — see Settings > Integrations.
-export interface ApiKey {
-  id: number;
-  name: string;
-  keyPrefix: string;
-  canWrite: boolean;
-  scopes: string[];
-  webhookUrl: string | null;
-  webhookSecretSet: boolean;
-  lastUsedAt: string | null;
-  revoked: boolean;
-  createdAt: string;
-}
-
-// Only present in the response right after POST/PATCH — the one moment the
-// admin can see (and must copy down) the real secrets.
-export interface ApiKeyWithSecrets extends ApiKey {
-  apiKey?: string;
-  webhookSecret?: string;
-}
-
 export interface Customer {
   id: number;
   name: string;
   phone: string;
   email: string | null;
-  loyaltyPoints: number;
   totalSpent: number;
   totalDue: number;
   creditBalance: number;
@@ -143,9 +106,8 @@ export interface Invoice {
   discountValue: number;
   discountAmount: number;
   taxAmount: number;
-  loyaltyDiscount: number;
   totalAmount: number;
-  paymentMethod: "CASH" | "UPI" | "CARD";
+  paymentMethod: "CASH" | "CARD";
   amountPaid: number;
   changeDue: number;
   dueAmount: number;
@@ -154,13 +116,7 @@ export interface Invoice {
   creditApplied: number;
   refundValue: number;
   refundMode: "CASH" | "CREDIT" | null;
-  pointsRedeemed: number;
-  pointsEarned: number;
-  source?: string;
   cashierName?: string | null;
-  payCurrency?: string | null;
-  payRate?: number | null;
-  payAmount?: number | null;
   createdAt: string;
   items: InvoiceItem[];
 }
@@ -172,9 +128,9 @@ export interface CartItem {
   serials?: string[];
 }
 
-export type PaymentMethod = "CASH" | "UPI" | "CARD";
+export type PaymentMethod = "CASH" | "CARD";
 
-export type RefundMethod = "CASH" | "UPI" | "CARD" | "DUE_ADJUST";
+export type RefundMethod = "CASH" | "CARD" | "DUE_ADJUST";
 
 export interface ReturnItem {
   id: number;
@@ -194,22 +150,6 @@ export interface ReturnRecord {
   note: string | null;
   createdAt: string;
   items: ReturnItem[];
-}
-
-export interface Order {
-  id: number;
-  channel: string;
-  externalId: string | null;
-  status: "NEW" | "PACKING" | "READY" | "COLLECTED" | "CANCELLED";
-  fulfilment: "PICKUP" | "DELIVERY";
-  pickupCode: string;
-  customerName: string;
-  customerPhone: string | null;
-  total: number;
-  paid: boolean;
-  invoiceId: number | null;
-  createdAt: string;
-  items: { productId: number; name: string; quantity: number; price: number }[];
 }
 
 export interface WarrantyResult {

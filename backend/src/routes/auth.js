@@ -150,8 +150,8 @@ const createUserSchema = z.object({
   name: z.string().trim().min(1).max(100),
   email: z.string().trim().toLowerCase().email().max(200),
   password: z.string().min(8).max(200),
-  role: z.enum(['admin', 'cashier', 'franchisor']).default('cashier'),
-  permissions: z.array(z.enum(PERMISSIONS)).default(['discount', 'returns', 'customers', 'orders']),
+  role: z.enum(['admin', 'cashier']).default('cashier'),
+  permissions: z.array(z.enum(PERMISSIONS)).default(['discount', 'returns', 'customers']),
   maxDiscountPercent: z.number().min(0).max(100).nullable().optional(),
 });
 router.post('/users', requireAuth, requireAdmin, requirePasswordConfirm, async (req, res) => {
@@ -171,7 +171,7 @@ router.post('/users', requireAuth, requireAdmin, requirePasswordConfirm, async (
 
 const updateUserSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
-  role: z.enum(['admin', 'cashier', 'franchisor']).optional(),
+  role: z.enum(['admin', 'cashier']).optional(),
   permissions: z.array(z.enum(PERMISSIONS)).optional(),
   maxDiscountPercent: z.number().min(0).max(100).nullable().optional(),
   active: z.boolean().optional(),

@@ -2,7 +2,6 @@ const express = require('express');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { requireAuth, requirePerm } = require('../middleware/auth');
-const { notifyStockChange } = require('../lib/webhooks');
 const { saveProductImage, fetchRemoteProductImage, readProductImage, NAME_RE: IMAGE_NAME_RE } = require('../lib/productImages');
 const { lookupProducts } = require('../lib/productLookup');
 const { importProducts, sampleCsv, COLUMNS } = require('../lib/bulkImport');
@@ -31,7 +30,6 @@ const fields = {
     .transform((v) => (v ? v : null)),
   name: z.string().trim().min(1).max(200),
   category: z.string().trim().max(80).optional().or(z.literal('')),
-  hsn: z.string().trim().max(20).optional().or(z.literal('')),
   unit: z.string().trim().max(10).optional().or(z.literal('')),
   purchasePrice: z.number().min(0),
   sellingPrice: z.number().min(0),
@@ -181,10 +179,6 @@ router.post('/import', requirePerm('inventory'), express.raw({ type: () => true,
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: 'Send the file as the request body' });
   try {
     const report = await importProducts(req.body, format, { dryRun: ['1', 'true'].includes(String(req.query.dry_run)) });
-    if (!report.dryRun && report.committed > 0) {
-      const linked = await prisma.product.findMany({ where: { sku: { not: null } }, select: { sku: true, stock: true } });
-      notifyStockChange(linked.map((p) => ({ sku: p.sku, stock: p.stock })));
-    }
     res.json(report);
   } catch (err) {
     if (!err.status) console.error('bulk import failed', err);
@@ -193,7 +187,7 @@ router.post('/import', requirePerm('inventory'), express.raw({ type: () => true,
 });
 
 // GET /api/products/scan/:code — one lookup for whatever a scanner reads:
-// a barcode or an external SKU. (IMEI / serial numbers are only ever entered
+// a barcode or a SKU. (IMEI / serial numbers are only ever entered
 // at the moment of sale — they are not looked up here.)
 router.get('/scan/:code', async (req, res) => {
   const code = String(req.params.code).trim();
@@ -243,9 +237,6 @@ router.put('/:id', requirePerm('inventory'), async (req, res) => {
   }
   try {
     const product = await prisma.product.update({ where: { id }, data });
-    if ('stock' in data && product.sku) {
-      notifyStockChange([{ sku: product.sku, stock: product.stock }]);
-    }
     res.json(product);
   } catch (err) {
     if (err.code === 'P2002') {

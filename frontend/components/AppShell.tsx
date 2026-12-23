@@ -34,35 +34,30 @@ import { useShopSettings } from "@/hooks/useShopSettings";
 import { useMe } from "@/hooks/useAuth";
 import { useLowStock } from "@/hooks/useProducts";
 import { useSyncStatus } from "@/hooks/useSyncStatus";
+import { APP_NAME } from "@/lib/brand";
 import { BrandFooter } from "@/components/BrandFooter";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { UpdateBanner } from "@/components/UpdateBanner";
-import { useUpdateStatus } from "@/hooks/useUpdate";
-import { can, isAdmin, isFranchisor } from "@/lib/perm";
-import { LanguageToggle } from "@/components/LanguageToggle";
+import { can, isAdmin } from "@/lib/perm";
 import { useTranslation } from "@/components/I18nProvider";
 import { roleLabel } from "@/lib/enumLabels";
 import type { TranslationKey } from "@/lib/i18n";
 import type { Permission } from "@/lib/types";
 import { currencySymbolOf } from "@/lib/format";
 
-type NavItem = { href: string; labelKey: TranslationKey; shortKey?: TranslationKey; icon: typeof LayoutDashboard; adminOnly?: boolean; perm?: Permission; hubOnly?: boolean; staffOnly?: boolean; primary?: boolean; serialOnly?: boolean };
+type NavItem = { href: string; labelKey: TranslationKey; shortKey?: TranslationKey; icon: typeof LayoutDashboard; adminOnly?: boolean; perm?: Permission; primary?: boolean; serialOnly?: boolean };
 
-// staffOnly = hidden from read-only franchisor accounts (they get Reports +
-// Branches only). perm = needs that granular right (admins always pass).
+// perm = needs that granular right (admins always pass).
 const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, staffOnly: true, primary: true },
-  { href: "/pos", labelKey: "nav.pos", shortKey: "nav.posShort", icon: ScanBarcode, staffOnly: true, primary: true },
-  { href: "/orders", labelKey: "nav.orders", shortKey: "nav.ordersShort", icon: ShoppingBag, perm: "orders", primary: true },
-  { href: "/inventory", labelKey: "nav.inventory", icon: Package, staffOnly: true, primary: true },
+  { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, primary: true },
+  { href: "/pos", labelKey: "nav.pos", shortKey: "nav.posShort", icon: ScanBarcode, primary: true },
+  { href: "/inventory", labelKey: "nav.inventory", icon: Package, primary: true },
   { href: "/purchasing", labelKey: "nav.purchasing", icon: Truck, perm: "purchasing" },
-  { href: "/customers", labelKey: "nav.customers", icon: Users, staffOnly: true },
-  { href: "/sales", labelKey: "nav.sales", icon: ReceiptText, staffOnly: true },
-  { href: "/warranty", labelKey: "nav.warranty", icon: ShieldCheck, staffOnly: true, serialOnly: true },
+  { href: "/customers", labelKey: "nav.customers", icon: Users },
+  { href: "/sales", labelKey: "nav.sales", icon: ReceiptText },
+  { href: "/warranty", labelKey: "nav.warranty", icon: ShieldCheck, serialOnly: true },
   { href: "/reports", labelKey: "nav.reports", icon: BarChart3, perm: "reports" },
   { href: "/team", labelKey: "nav.team", icon: UserCog, adminOnly: true },
-  { href: "/branches", labelKey: "nav.branches", icon: Network, hubOnly: true },
   { href: "/settings", labelKey: "nav.settings", icon: Settings, adminOnly: true },
 ];
 
@@ -73,7 +68,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: me } = useMe();
   const { data: lowStock } = useLowStock();
   const { data: health } = useSyncStatus();
-  const { data: update } = useUpdateStatus(isAdmin(me));
   const [navOpen, setNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -104,13 +98,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const isHub = shop?.syncRole === "hub";
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (!me) return false;
     if (item.serialOnly && !shop?.serialTracking) return false;
-    if (item.hubOnly) return isHub && (isAdmin(me) || isFranchisor(me));
     if (item.adminOnly) return isAdmin(me);
-    if (item.staffOnly) return me.role !== "franchisor";
     if (item.perm) return can(me, item.perm);
     return true;
   });
@@ -123,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="flex items-center justify-between border-b border-border-subtle bg-surface px-4 py-3 lg:hidden">
         <div className="flex items-center gap-2">
           <Image src="/logo.png" alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full" aria-hidden="true" />
-          <span className="truncate font-semibold text-foreground">{shop?.shopName || "nodedr-pos"}</span>
+          <span className="truncate font-semibold text-foreground">{shop?.shopName || APP_NAME}</span>
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -134,7 +125,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Search className="h-5 w-5" aria-hidden="true" />
           </button>
-          <LanguageToggle />
           <ThemeToggle />
           <button
             type="button"
@@ -165,7 +155,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft">
             <Image src="/logo.png" alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md" aria-hidden="true" />
           </span>
-          <span className="truncate font-semibold tracking-tight text-foreground">{shop?.shopName || "nodedr-pos"}</span>
+          <span className="truncate font-semibold tracking-tight text-foreground">{shop?.shopName || APP_NAME}</span>
         </div>
         <nav className="flex-1 space-y-1 px-3 py-4">
           {visibleItems.map((item) => {
@@ -185,9 +175,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                 {t(item.labelKey)}
-                {item.href === "/settings" && update?.updateAvailable && (
-                  <span className="ml-auto h-2 w-2 rounded-full bg-brand shadow-[0_0_6px_var(--brand-glow)]" aria-label={t("shell.updateAvailable")} />
-                )}
               </Link>
             );
           })}
@@ -228,7 +215,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               isAdmin(me) && "hover:bg-surface-muted"
             )}
           >
-            <span className="truncate">{shop?.shopName || "nodedr-pos"}</span>
+            <span className="truncate">{shop?.shopName || APP_NAME}</span>
             {isAdmin(me) && <ChevronDown className="h-3.5 w-3.5 text-foreground-muted" aria-hidden="true" />}
           </Link>
 
@@ -259,7 +246,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </Link>
 
-            <LanguageToggle />
             <ThemeToggle />
 
             <div className="relative" ref={userMenuRef}>
@@ -302,7 +288,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <UpdateBanner isAdmin={isAdmin(me)} />
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 overflow-y-auto bg-background p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">{children}</main>
 

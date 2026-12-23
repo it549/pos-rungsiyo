@@ -20,7 +20,6 @@ const PERMS: { key: Permission; label: TranslationKey; hint: TranslationKey | ""
   { key: "returns", label: "team.perm.returns", hint: "team.perm.returnsHint" },
   { key: "inventory", label: "team.perm.inventory", hint: "team.perm.inventoryHint" },
   { key: "customers", label: "team.perm.customers", hint: "" },
-  { key: "orders", label: "team.perm.orders", hint: "team.perm.ordersHint" },
   { key: "purchasing", label: "team.perm.purchasing", hint: "team.perm.purchasingHint" },
   { key: "reports", label: "team.perm.reports", hint: "team.perm.reportsHint" },
 ];
@@ -48,12 +47,12 @@ export default function TeamPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <Badge tone={u.role === "admin" ? "brand" : u.role === "franchisor" ? "warn" : "neutral"}>{roleLabel(t, u.role)}</Badge>
+                <Badge tone={u.role === "admin" ? "brand" : "neutral"}>{roleLabel(t, u.role)}</Badge>
                 {!u.active && <Badge tone="bad">{t("team.badgeDisabled")}</Badge>}
                 {u.role === "cashier" && u.permissions.length === 0 && <Badge>{t("team.badgeSellOnly")}</Badge>}
                 {u.role === "cashier" && u.maxDiscountPercent != null && <Badge tone="warn">{t("team.badgeDiscount", { percent: u.maxDiscountPercent })}</Badge>}
               </div>
-              <p className="mt-auto text-xs text-foreground-muted">{u.role === "admin" ? t("team.fullAccess") : u.role === "franchisor" ? t("team.franchisorAccess") : t(u.permissions.length === 1 ? "team.extraPermissionOne" : "team.extraPermissionMany", { count: u.permissions.length })}</p>
+              <p className="mt-auto text-xs text-foreground-muted">{u.role === "admin" ? t("team.fullAccess") : t(u.permissions.length === 1 ? "team.extraPermissionOne" : "team.extraPermissionMany", { count: u.permissions.length })}</p>
             </button>
           </li>
         ))}
@@ -74,7 +73,7 @@ function MemberDrawer({ user, isSelf, onClose }: { user: AuthUser | null; isSelf
   const [email, setEmail] = useState(user?.email ?? "");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>(user?.role ?? "cashier");
-  const [perms, setPerms] = useState<Permission[]>(user?.permissions ?? ["discount", "returns", "customers", "orders"]);
+  const [perms, setPerms] = useState<Permission[]>(user?.permissions ?? ["discount", "returns", "customers"]);
   const [cap, setCap] = useState(user?.maxDiscountPercent != null ? String(user.maxDiscountPercent) : "");
   const [active, setActive] = useState(user?.active ?? true);
   const [busy, setBusy] = useState(false);
@@ -108,7 +107,6 @@ function MemberDrawer({ user, isSelf, onClose }: { user: AuthUser | null; isSelf
           <select value={role} disabled={isSelf} onChange={(e) => setRole(e.target.value as Role)} className="rounded-lg border border-border bg-surface px-3 py-2.5 text-sm">
             <option value="cashier">{t("team.roleCashier")}</option>
             <option value="admin">{t("team.roleAdmin")}</option>
-            <option value="franchisor">{t("team.roleFranchisor")}</option>
           </select>
         </label>
         {role === "cashier" && (

@@ -1,5 +1,5 @@
 // Serial / IMEI helpers shared by checkout, returns, the inventory routes,
-// the External API and MCP.
+// the warranty lookup.
 const IMEI_RE = /^\d{15}$/;
 
 function normalizeSerial(s) {

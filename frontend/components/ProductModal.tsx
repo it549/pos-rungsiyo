@@ -23,7 +23,7 @@ import { api, ApiError } from "@/lib/api";
 import { generateEan13 } from "@/lib/barcode";
 import type { TranslationKey } from "@/lib/i18n";
 import { formatMoney, currencySymbolOf } from "@/lib/format";
-import { GENERIC_PRODUCT_CATEGORIES, GST_RATES, UQC_UNITS } from "@/lib/masters";
+import { GENERIC_PRODUCT_CATEGORIES, TAX_RATES, UQC_UNITS } from "@/lib/masters";
 import { productCategoryKey, unitNameKey } from "@/lib/enumLabels";
 import type { Product } from "@/lib/types";
 import { queryKeys } from "@/lib/queryKeys";
@@ -36,7 +36,6 @@ function buildProductSchema(t: TranslateFn) {
     sku: z.string().trim().optional(),
     name: z.string().trim().min(1, t("productModal.errNameRequired")),
     category: z.string().trim().optional(),
-    hsn: z.string().trim().optional(),
     unit: z.string().trim().optional(),
     purchasePrice: z.number().min(0, t("productModal.errMin0")),
     sellingPrice: z.number().min(0, t("productModal.errMin0")),
@@ -51,11 +50,6 @@ function buildProductSchema(t: TranslateFn) {
   });
 }
 type ProductForm = z.infer<ReturnType<typeof buildProductSchema>>;
-
-interface TaxCodeSuggestion {
-  code: string;
-  description: string;
-}
 
 interface ProductModalProps {
   mode: "add" | "edit";
@@ -98,7 +92,6 @@ export function ProductModal({ mode, product, initialBarcode, prefill, onClose }
       sku: product?.sku ?? "",
       name: product?.name ?? prefill?.name ?? "",
       category: product?.category ?? prefill?.category ?? "",
-      hsn: product?.hsn ?? "",
       unit: product?.unit ?? "",
       purchasePrice: product?.purchasePrice ?? 0,
       sellingPrice: product?.sellingPrice ?? 0,
@@ -148,7 +141,6 @@ export function ProductModal({ mode, product, initialBarcode, prefill, onClose }
 
   const gst = shop?.gstEnabled;
   const taxRate = useWatch({ control, name: "taxRate" });
-  const hsnValue = useWatch({ control, name: "hsn" });
   const barcodeValue = useWatch({ control, name: "barcode" });
   const nameValue = useWatch({ control, name: "name" });
   const categoryValue = useWatch({ control, name: "category" });
@@ -184,21 +176,6 @@ export function ProductModal({ mode, product, initialBarcode, prefill, onClose }
 
   const [showBarcodeImage, setShowBarcodeImage] = useState(false);
   const [cameraScannerOpen, setCameraScannerOpen] = useState(false);
-  const [hsnSuggestions, setHsnSuggestions] = useState<TaxCodeSuggestion[]>([]);
-  useEffect(() => {
-    const query = hsnValue?.trim() ?? "";
-    const handle = setTimeout(() => {
-      if (!gst || query.length < 2) {
-        setHsnSuggestions([]);
-        return;
-      }
-      api
-        .get<TaxCodeSuggestion[]>(`/masters/tax-codes/search?q=${encodeURIComponent(query)}`)
-        .then(setHsnSuggestions)
-        .catch(() => setHsnSuggestions([]));
-    }, 250);
-    return () => clearTimeout(handle);
-  }, [gst, hsnValue]);
 
   return (
     <Modal title={mode === "edit" ? t("productModal.editTitle") : t("productModal.addTitle")} onClose={onClose} size="lg" closeOnBackdrop={false}>
@@ -268,17 +245,9 @@ export function ProductModal({ mode, product, initialBarcode, prefill, onClose }
             <Field label={t("productModal.category")} list="category-options" {...register("category")} />
             <Select label={t("productModal.unit")} options={unitOptions} {...register("unit")} />
           </div>
-          {gst && <Field label={t("productModal.hsn")} list="hsn-options" {...register("hsn")} />}
           <datalist id="category-options">
             {categoryOptions.map((c) => (
               <option key={c} value={c} />
-            ))}
-          </datalist>
-          <datalist id="hsn-options">
-            {hsnSuggestions.map((s) => (
-              <option key={s.code} value={s.code}>
-                {s.description}
-              </option>
             ))}
           </datalist>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -352,7 +321,7 @@ export function ProductModal({ mode, product, initialBarcode, prefill, onClose }
           </div>
           {gst && (
             <div className="flex flex-wrap gap-1.5">
-              {GST_RATES.map((rate) => (
+              {TAX_RATES.map((rate) => (
                 <button
                   key={rate}
                   type="button"

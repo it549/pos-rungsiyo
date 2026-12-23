@@ -1,7 +1,7 @@
 const prisma = require('./prisma');
 const { normalizeSerial, warrantyStatus } = require('./serials');
 
-// Shared by the warranty route, the External API and MCP. Returns null when
+// Used by the warranty route. Returns null when
 // the serial is unknown. `includePrivate` controls whether the buyer's
 // phone/name is included — external callers get it only with warranty:read.
 async function lookupWarranty(rawSerial, { includePrivate = true } = {}) {

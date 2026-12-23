@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Check, CreditCard, MessageCircle, Plus, Search, Star, X } from "lucide-react";
+import { Check, CreditCard, Plus, Search, X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { api, describeApiError } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -50,15 +50,6 @@ export default function CustomersPage() {
   const canEdit = can(me, "customers");
   const qc = useQueryClient();
   const [cardTarget, setCardTarget] = useState<Customer | null>(null);
-
-  async function shareLink(c: Customer) {
-    try {
-      const r = await api.get<{ whatsappUrl: string }>(`/customers/${c.id}/portal-link`);
-      window.open(r.whatsappUrl, "_blank", "noopener,noreferrer");
-    } catch (err) {
-      show(describeApiError(err, t("customers.linkFailed")), "error");
-    }
-  }
 
   async function linkCard(uid: string) {
     if (!cardTarget) return;
@@ -106,7 +97,7 @@ export default function CustomersPage() {
         <div>
           <h1 className="text-2xl font-semibold text-foreground">{t("customers.title")}</h1>
           <p className="text-sm text-foreground/60">
-            {shop?.loyaltyEnabled ? t("customers.subtitleLoyalty") : t("customers.subtitle")}
+            {t("customers.subtitle")}
           </p>
         </div>
         <Button onClick={() => setShowForm((s) => !s)}>
@@ -160,7 +151,6 @@ export default function CustomersPage() {
                   <th className="py-2 pr-4 text-right">{t("customers.colSpent")}</th>
                   <th className="py-2 pr-4 text-right">{t("customers.colDue")}</th>
                   <th className="py-2 pr-4 text-right">{t("customers.colCredit")}</th>
-                  {shop?.loyaltyEnabled && <th className="py-2 pr-4 text-right">{t("customers.colPoints")}</th>}
                   <th className="py-2 text-right"><span className="sr-only">{t("customers.actions")}</span></th>
                 </tr>
               </thead>
@@ -205,19 +195,8 @@ export default function CustomersPage() {
                         <span className="text-foreground/30">—</span>
                       )}
                     </td>
-                    {shop?.loyaltyEnabled && (
-                      <td className="py-2.5 pr-4 text-right">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold text-warning">
-                          <Star className="h-3 w-3" aria-hidden="true" />
-                          {c.loyaltyPoints}
-                        </span>
-                      </td>
-                    )}
                     <td className="py-2.5 text-right">
                       <div className="flex items-center justify-end gap-3">
-                        <button type="button" aria-label={t("customers.shareAria", { name: c.name })} title={t("customers.shareTitle")} onClick={() => shareLink(c)} className="text-foreground/40 hover:text-brand">
-                          <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                        </button>
                         {canEdit && (
                           <button type="button" aria-label={t("customers.linkCardAria", { name: c.name })} title={c.cardUid ? t("customers.cardLinkedTitle") : t("customers.linkCardTitle")} onClick={() => setCardTarget(c)} className={c.cardUid ? "text-brand" : "text-foreground/40 hover:text-brand"}>
                             <CreditCard className="h-4 w-4" aria-hidden="true" />

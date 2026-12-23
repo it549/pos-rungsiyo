@@ -10,7 +10,6 @@ import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { BrandFooter } from "@/components/BrandFooter";
-import { LanguageToggle } from "@/components/LanguageToggle";
 import { useTranslation } from "@/components/I18nProvider";
 import { api, ApiError } from "@/lib/api";
 
@@ -46,12 +45,9 @@ export default function LoginPage() {
 
   return (
     <main className="relative flex min-h-screen flex-1 flex-col items-center justify-center gap-6 bg-background px-4 py-10">
-      <div className="absolute right-4 top-4">
-        <LanguageToggle />
-      </div>
       <Card className="w-full max-w-sm p-8">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <Image src="/logo.png" alt="nodedr-pos" width={64} height={64} className="h-16 w-16 rounded-full" priority />
+          <Image src="/logo.png" alt="Rungsiyo POS" width={64} height={64} className="h-16 w-16 rounded-full" priority />
           <h1 className="text-xl font-semibold text-foreground">{t("login.title")}</h1>
         </div>
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">

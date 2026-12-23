@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
@@ -12,72 +11,39 @@ import { useToast } from "@/components/Toast";
 import { usePasswordConfirm } from "@/components/PasswordConfirm";
 import { useCurrencies, useShopSettings, useUpdateSettings } from "@/hooks/useShopSettings";
 import { api, ApiError } from "@/lib/api";
-import { gstStateFromGstin, isValidGstinFormat, isValidPanFormat } from "@/lib/masters";
-import type { PinCodeRecord } from "@/hooks/useMasters";
 import type { ShopSettings } from "@/lib/types";
 import { useTranslation } from "@/components/I18nProvider";
 import type { TranslationKey } from "@/lib/locales/en";
 import { UsersPanel } from "./UsersPanel";
-import { ReferenceDataTab } from "./ReferenceDataTab";
 import { useSaver } from "./useSaver";
-import { PaymentsTab } from "./PaymentsTab";
 import { InvoiceTab } from "./InvoiceTab";
-import { OnlineTab } from "./OnlineTab";
-import { EmailTab } from "./EmailTab";
-import { SyncTab } from "./SyncTab";
 import { FeaturesTab } from "./FeaturesTab";
-import { IntegrationsTab } from "./IntegrationsTab";
-import { UpdatesTab } from "./UpdatesTab";
-import { VerifactuTab } from "./VerifactuTab";
-import { verifactuAvailable } from "@/lib/region";
 
 const TABS = [
   "Company",
-  "Tax & Loyalty",
+  "Tax",
   "Receipt",
   "Features",
   "Invoice & signature",
-  "Payments",
-  "Online stores",
-  "E-mail reports",
-  "Branches",
-  "Reference Data",
-  "Integrations",
-  "VERI*FACTU",
   "Password",
   "Staff",
-  "Updates",
 ] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_LABELS: Record<Tab, TranslationKey> = {
   Company: "settings.tabs.company",
-  "Tax & Loyalty": "settings.tabs.taxLoyalty",
+  "Tax": "settings.tabs.tax",
   Receipt: "settings.tabs.receipt",
   Features: "settings.tabs.features",
   "Invoice & signature": "settings.tabs.invoiceSignature",
-  Payments: "settings.tabs.payments",
-  "Online stores": "settings.tabs.onlineStores",
-  "E-mail reports": "settings.tabs.emailReports",
-  Branches: "settings.tabs.branches",
-  "Reference Data": "settings.tabs.referenceData",
-  Integrations: "settings.tabs.integrations",
-  "VERI*FACTU": "settings.tabs.verifactu",
   Password: "settings.tabs.password",
   Staff: "settings.tabs.staff",
-  Updates: "settings.tabs.updates",
 };
 
 export default function SettingsPage() {
   const { data: settings, isLoading, isError, error, refetch } = useShopSettings();
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("Company");
-
-  // Deep link from the "Update available" banner: /settings?tab=Updates
-  useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("tab");
-    if (wanted && (TABS as readonly string[]).includes(wanted)) setTab(wanted as Tab);
-  }, []);
 
   if (isLoading) {
     return <p className="text-sm text-foreground/50">{t("settings.loading")}</p>;
@@ -114,7 +80,7 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-semibold text-foreground">{t("settings.title")}</h1>
 
       <div className="flex flex-wrap gap-1 border-b border-border">
-        {TABS.filter((tabId) => tabId !== "VERI*FACTU" || verifactuAvailable(settings)).map((tabId) => (
+        {TABS.map((tabId) => (
           <button
             key={tabId}
             onClick={() => setTab(tabId)}
@@ -130,20 +96,12 @@ export default function SettingsPage() {
       </div>
 
       {tab === "Company" && <CompanyTab settings={settings} />}
-      {tab === "Tax & Loyalty" && <TaxLoyaltyTab settings={settings} />}
+      {tab === "Tax" && <TaxTab settings={settings} />}
       {tab === "Receipt" && <ReceiptTab settings={settings} />}
       {tab === "Features" && <FeaturesTab settings={settings} />}
       {tab === "Invoice & signature" && <InvoiceTab settings={settings} />}
-      {tab === "Payments" && <PaymentsTab settings={settings} />}
-      {tab === "Online stores" && <OnlineTab />}
-      {tab === "E-mail reports" && <EmailTab />}
-      {tab === "Branches" && <SyncTab />}
-      {tab === "Reference Data" && <ReferenceDataTab />}
-      {tab === "Integrations" && <IntegrationsTab />}
-      {tab === "VERI*FACTU" && (verifactuAvailable(settings) ? <VerifactuTab /> : <p className="max-w-2xl text-sm text-foreground-muted">VERI*FACTU applies only to shops in Spain, which invoice in euros. Set the shop currency to EUR under Company to use it.</p>)}
       {tab === "Password" && <PasswordTab />}
       {tab === "Staff" && <UsersPanel />}
-      {tab === "Updates" && <UpdatesTab />}
     </div>
   );
 }
@@ -155,7 +113,6 @@ function CompanyTab({ settings }: { settings: ShopSettings }) {
   // Initialised once from the loaded settings (the parent only renders this
   // tab after settings load, and remounts it on tab switch).
   const [form, setForm] = useState(settings);
-  const [lookingUp, setLookingUp] = useState(false);
   const currencyOptions = Object.entries(currencies ?? {}).map(([value, c]) => ({
     value,
     label: `${c.symbol} ${c.label} (${value})`,
@@ -163,31 +120,6 @@ function CompanyTab({ settings }: { settings: ShopSettings }) {
   const set = (k: keyof ShopSettings, v: string | number) => setForm((f) => ({ ...f, [k]: v }));
 
   const { t } = useTranslation();
-  // Only works once PIN codes have been imported on the Reference Data tab
-  // — no PIN database ships with the app (see README).
-  async function lookupPincode() {
-    const pin = (form.pincode ?? "").trim();
-    if (!pin) return;
-    setLookingUp(true);
-    try {
-      const record = await api.get<PinCodeRecord>(`/masters/pincodes/${encodeURIComponent(pin)}`);
-      setForm((f) => ({ ...f, city: record.district || f.city, state: record.state || f.state }));
-      show(
-        t("settings.company.pincodeFound", {
-          area: record.area || record.district || "",
-          state: record.state || "",
-        }),
-        "success",
-      );
-    } catch (err) {
-      show(
-        err instanceof ApiError ? err.message : t("settings.company.pincodeNotFound"),
-        "info",
-      );
-    } finally {
-      setLookingUp(false);
-    }
-  }
 
   return (
     <Card className="max-w-2xl p-6">
@@ -224,9 +156,6 @@ function CompanyTab({ settings }: { settings: ShopSettings }) {
               placeholder={t("settings.company.pincodePlaceholder")}
             />
           </div>
-          <Button type="button" variant="secondary" onClick={lookupPincode} disabled={lookingUp} aria-label={t("settings.company.lookupPincode")}>
-            <Search className="h-4 w-4" aria-hidden="true" />
-          </Button>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <Field label={t("settings.company.city")} value={form.city ?? ""} onChange={(e) => set("city", e.target.value)} />
@@ -263,7 +192,7 @@ function CompanyTab({ settings }: { settings: ShopSettings }) {
   );
 }
 
-function TaxLoyaltyTab({ settings }: { settings: ShopSettings }) {
+function TaxTab({ settings }: { settings: ShopSettings }) {
   const save = useSaver();
   const [form, setForm] = useState(settings);
   const { t } = useTranslation();
@@ -293,15 +222,6 @@ function TaxLoyaltyTab({ settings }: { settings: ShopSettings }) {
                     value={form.gstNumber ?? ""}
                     onChange={(e) => setForm((f) => ({ ...f, gstNumber: e.target.value.toUpperCase() }))}
                   />
-                  {form.gstNumber && (
-                    <p className={`mt-1 text-xs ${isValidGstinFormat(form.gstNumber) ? "text-success" : "text-warning"}`}>
-                      {isValidGstinFormat(form.gstNumber)
-                        ? t("settings.tax.gstinValid", {
-                            state: gstStateFromGstin(form.gstNumber) ?? t("settings.tax.unknownState"),
-                          })
-                        : t("settings.tax.gstinInvalid")}
-                    </p>
-                  )}
                 </div>
                 <Field
                   label={t("settings.tax.defaultGstRate")}
@@ -312,18 +232,6 @@ function TaxLoyaltyTab({ settings }: { settings: ShopSettings }) {
                   onChange={(e) => setForm((f) => ({ ...f, defaultTaxRate: Number(e.target.value) }))}
                 />
               </div>
-              <div>
-                <Field
-                  label={t("settings.tax.pan")}
-                  value={form.panNumber ?? ""}
-                  onChange={(e) => setForm((f) => ({ ...f, panNumber: e.target.value.toUpperCase() }))}
-                />
-                {form.panNumber && (
-                  <p className={`mt-1 text-xs ${isValidPanFormat(form.panNumber) ? "text-success" : "text-warning"}`}>
-                    {isValidPanFormat(form.panNumber) ? t("settings.tax.panValid") : t("settings.tax.panInvalid")}
-                  </p>
-                )}
-              </div>
             </>
           )}
           <Button
@@ -333,56 +241,11 @@ function TaxLoyaltyTab({ settings }: { settings: ShopSettings }) {
                 gstEnabled: form.gstEnabled,
                 showGst: form.showGst,
                 gstNumber: form.gstNumber || "",
-                panNumber: form.panNumber || "",
                 defaultTaxRate: form.defaultTaxRate,
               })
             }
           >
             {t("settings.tax.save")}
-          </Button>
-        </div>
-      </Card>
-
-      <Card className="p-6">
-        <h2 className="mb-4 text-base font-semibold text-foreground">{t("settings.loyalty.title")}</h2>
-        <div className="flex flex-col gap-4">
-          <Toggle
-            label={t("settings.loyalty.enable")}
-            description={t("settings.loyalty.enableDesc")}
-            checked={form.loyaltyEnabled}
-            onChange={(v) => setForm((f) => ({ ...f, loyaltyEnabled: v }))}
-          />
-          {form.loyaltyEnabled && (
-            <div className="grid grid-cols-2 gap-4">
-              <Field
-                label={t("settings.loyalty.pointsPerUnit")}
-                type="number"
-                min={0}
-                step="0.01"
-                value={form.pointsPerUnit}
-                onChange={(e) => setForm((f) => ({ ...f, pointsPerUnit: Number(e.target.value) }))}
-              />
-              <Field
-                label={t("settings.loyalty.pointValue")}
-                type="number"
-                min={0}
-                step="0.01"
-                value={form.pointValue}
-                onChange={(e) => setForm((f) => ({ ...f, pointValue: Number(e.target.value) }))}
-              />
-            </div>
-          )}
-          <Button
-            className="self-start"
-            onClick={() =>
-              save({
-                loyaltyEnabled: form.loyaltyEnabled,
-                pointsPerUnit: form.pointsPerUnit,
-                pointValue: form.pointValue,
-              })
-            }
-          >
-            {t("settings.loyalty.save")}
           </Button>
         </div>
       </Card>

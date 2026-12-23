@@ -19,7 +19,6 @@ export interface QuoteInput {
   cart: CartItem[];
   discountType: "percent" | "amount" | null;
   discountValue: number;
-  pointsRedeemed: number;
   settings: ShopSettings | undefined;
 }
 
@@ -27,9 +26,7 @@ export interface Quote {
   subtotal: number;
   discountAmount: number;
   taxAmount: number;
-  loyaltyDiscount: number;
   total: number;
-  pointsEarned: number;
 }
 
 // Client-side preview of the sale totals. Mirrors the backend pricing engine
@@ -39,7 +36,7 @@ export interface Quote {
 // `sellingPrice` is the MRP — legally GST-inclusive in India, not a
 // pre-tax price GST gets added to — so GST is backed OUT of the inclusive
 // total for the on-screen breakup, never added on top of it.
-export function quoteSale({ cart, discountType, discountValue, pointsRedeemed, settings }: QuoteInput): Quote {
+export function quoteSale({ cart, discountType, discountValue, settings }: QuoteInput): Quote {
   const gstEnabled = !!settings?.gstEnabled;
   const effectivePrices = cart.map((c) => effectivePrice(c.product));
   const bases = cart.map((c, i) => round2(effectivePrices[i] * c.quantity));
@@ -59,15 +56,7 @@ export function quoteSale({ cart, discountType, discountValue, pointsRedeemed, s
     taxAmount = round2(taxAmount + lineTax);
   });
 
-  const loyaltyEnabled = !!settings?.loyaltyEnabled;
-  const pointValue = loyaltyEnabled ? settings!.pointValue || 0 : 0;
-  const preLoyalty = round2(subtotal - discountAmount); // GST is already included, not added again
-  let loyaltyDiscount = round2(Math.max(0, Math.floor(pointsRedeemed)) * pointValue);
-  if (loyaltyDiscount > preLoyalty) loyaltyDiscount = preLoyalty;
+  const total = round2(subtotal - discountAmount); // tax is already included, not added again
 
-  const total = round2(preLoyalty - loyaltyDiscount);
-  const pointsPerUnit = loyaltyEnabled ? settings!.pointsPerUnit || 0 : 0;
-  const pointsEarned = loyaltyEnabled ? Math.floor(total * pointsPerUnit) : 0;
-
-  return { subtotal, discountAmount, taxAmount, loyaltyDiscount, total, pointsEarned };
+  return { subtotal, discountAmount, taxAmount, total };
 }

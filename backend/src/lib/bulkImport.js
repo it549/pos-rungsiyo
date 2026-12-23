@@ -16,15 +16,15 @@ const { assertSafeZip } = require('./zipGuard');
 const MAX_ROWS = 5000;
 
 const COLUMNS = [
-  'name', 'barcode', 'sku', 'category', 'hsn', 'unit', 'purchase_price', 'selling_price', 'tax_rate',
+  'name', 'barcode', 'sku', 'category', 'unit', 'purchase_price', 'selling_price', 'tax_rate',
   'stock', 'reorder_point', 'discount_type', 'discount_value', 'track_serial', 'warranty_months',
   'supplier',
 ];
 
 const SAMPLE_ROWS = [
-  { name: 'Parle-G Biscuit 200g', barcode: '8901719101014', sku: 'PARLEG-200', category: 'Grocery', hsn: '1905', unit: 'PCS', purchase_price: '8', selling_price: '10', tax_rate: '18', stock: '120', reorder_point: '20', supplier: 'City Distributors' },
-  { name: 'Basmati Rice (loose)', barcode: '', category: 'Grocery', hsn: '1006', unit: 'KGS', purchase_price: '70', selling_price: '95', tax_rate: '5', stock: '40.5', reorder_point: '10' },
-  { name: 'Redmi 13 5G 8/128', barcode: 'RM13-8-128', category: 'Mobiles', hsn: '8517', unit: 'PCS', purchase_price: '11200', selling_price: '13999', tax_rate: '18', stock: '5', track_serial: 'yes', warranty_months: '12' },
+  { name: 'Parle-G Biscuit 200g', barcode: '8901719101014', sku: 'PARLEG-200', category: 'Grocery', unit: 'PCS', purchase_price: '8', selling_price: '10', tax_rate: '18', stock: '120', reorder_point: '20', supplier: 'City Distributors' },
+  { name: 'Basmati Rice (loose)', barcode: '', category: 'Grocery', unit: 'KGS', purchase_price: '70', selling_price: '95', tax_rate: '5', stock: '40.5', reorder_point: '10' },
+  { name: 'Redmi 13 5G 8/128', barcode: 'RM13-8-128', category: 'Mobiles', unit: 'PCS', purchase_price: '11200', selling_price: '13999', tax_rate: '18', stock: '5', track_serial: 'yes', warranty_months: '12' },
 ];
 
 // "Selling Price", "selling-price", "SELLING_PRICE" all -> selling_price
@@ -125,7 +125,6 @@ async function importProducts(buffer, format, { dryRun }) {
     if (dtype === 'percent' && (dval.value || 0) > 100) { push(row, 'ERROR', 'a percent discount cannot exceed 100'); continue; }
     if (dtype === 'amount' && (dval.value || 0) > sell.value) { push(row, 'ERROR', 'a flat discount cannot exceed the selling price'); continue; }
     if (f.unit && f.unit.length > 10) { push(row, 'ERROR', 'unit is longer than 10 characters'); continue; }
-    if (f.hsn && f.hsn.length > 20) { push(row, 'ERROR', 'hsn is longer than 20 characters'); continue; }
 
     // Duplicates: a barcode/SKU already in the DB or earlier in this file.
     let barcode = f.barcode;
@@ -164,7 +163,7 @@ async function importProducts(buffer, format, { dryRun }) {
     toCreate.push({
       row,
       data: {
-        barcode, sku: f.sku || null, name, category: f.category || null, hsn: f.hsn || null, unit: f.unit ? f.unit.toUpperCase() : null,
+        barcode, sku: f.sku || null, name, category: f.category || null, unit: f.unit ? f.unit.toUpperCase() : null,
         purchasePrice: buy.value ?? 0, sellingPrice: sell.value, taxRate: tax.value ?? 0,
         discountType: dtype || null, discountValue: dtype ? dval.value ?? 0 : 0,
         stock: stock.value ?? 0, reorderPoint: reorder.value ?? 0,

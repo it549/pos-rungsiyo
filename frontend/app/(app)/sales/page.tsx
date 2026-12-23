@@ -5,7 +5,6 @@ import { Search, Undo2, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { ReceiptActions } from "@/components/ReceiptActions";
-import { ShareActions } from "@/components/pos/ShareActions";
 import { useInvoices, useInvoice } from "@/hooks/useInvoices";
 import { useCreateReturn, useReturnsForInvoice } from "@/hooks/useReturns";
 import { useShopSettings } from "@/hooks/useShopSettings";
@@ -198,9 +197,6 @@ function InvoiceDrawer({ id, sym, onClose }: { id: number; sym: string; onClose:
               <Line label={t("sales.subtotal")} value={money(invoice.subtotal)} />
               {invoice.discountAmount > 0 && <Line label={t("sales.discount")} value={`- ${money(invoice.discountAmount)}`} />}
               {invoice.taxAmount > 0 && <Line label={t("sales.gstIncluded")} value={money(invoice.taxAmount)} />}
-              {invoice.loyaltyDiscount > 0 && (
-                <Line label={t("sales.loyalty", { points: invoice.pointsRedeemed })} value={`- ${money(invoice.loyaltyDiscount)}`} />
-              )}
               <div className="my-1 border-t border-border" />
               <div className="flex justify-between font-semibold text-foreground">
                 <span>{t("sales.total")}</span>
@@ -208,11 +204,9 @@ function InvoiceDrawer({ id, sym, onClose }: { id: number; sym: string; onClose:
               </div>
               <Line label={t("sales.paid", { method: paymentMethodLabel(t, invoice.paymentMethod) })} value={money(invoice.amountPaid)} />
               {invoice.changeDue > 0 && <Line label={t("sales.change")} value={money(invoice.changeDue)} />}
-              {invoice.pointsEarned > 0 && <Line label={t("sales.pointsEarned")} value={`${invoice.pointsEarned}`} />}
             </div>
 
             <ReceiptActions invoiceId={id} />
-            <ShareActions invoiceId={id} />
 
             <div className="rounded-lg border border-border p-4">
               <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -262,7 +256,6 @@ function InvoiceDrawer({ id, sym, onClose }: { id: number; sym: string; onClose:
                       className="flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
                     >
                       <option value="CASH">{t("sales.refundCash")}</option>
-                      <option value="UPI">{t("sales.refundUpi")}</option>
                       <option value="CARD">{t("sales.refundCard")}</option>
                       <option value="DUE_ADJUST" disabled={!invoice.customerId}>
                         {t("sales.adjustDue")}

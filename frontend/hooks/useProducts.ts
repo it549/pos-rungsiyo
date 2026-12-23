@@ -10,7 +10,6 @@ export interface ProductInput {
   sku?: string;
   name: string;
   category?: string;
-  hsn?: string;
   unit?: string;
   purchasePrice: number;
   sellingPrice: number;

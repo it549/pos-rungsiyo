@@ -153,11 +153,6 @@ export default function ReportsPage() {
           <label className="flex flex-col gap-1 text-sm font-medium">{t("reports.month")}
             <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm" />
           </label>
-          {(["b2cs", "b2b", "hsn", "docs", "cdn"] as const).map((sec) => (
-            <a key={sec} href={`/api/reports/gstr1.csv?month=${month}&section=${sec}`} download>
-              <Button variant="secondary" type="button"><FileSpreadsheet className="h-4 w-4" aria-hidden="true" /> GSTR-1 {sec.toUpperCase()}</Button>
-            </a>
-          ))}
           <a href={`/api/reports/tax-summary.csv?from=${month}-01&to=${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, "0")}`} download>
             <Button variant="secondary" type="button"><Download className="h-4 w-4" aria-hidden="true" /> {t("reports.taxSummary")}</Button>
           </a>

@@ -2,10 +2,9 @@ const express = require('express');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { requireAuth, requirePerm } = require('../middleware/auth');
-const { makePortalToken } = require('../lib/publicLink');
 const { round2 } = require('../lib/pricing');
 
-const { publicBaseUrl, httpError } = require('../lib/http');
+const { httpError } = require('../lib/http');
 const router = express.Router();
 router.use(requireAuth);
 
@@ -13,7 +12,7 @@ const customerSchema = z.object({
   name: z.string().trim().min(1).max(160),
   phone: z.string().trim().min(3).max(30),
   email: z.string().trim().max(200).optional().or(z.literal('')),
-  gstin: z.string().trim().toUpperCase().regex(/^[0-9A-Z]{15}$/, 'GSTIN must be 15 characters').optional().or(z.literal('')),
+  gstin: z.string().trim().toUpperCase().max(20).optional().or(z.literal('')),
 });
 
 // GET /api/customers?q=search
@@ -23,20 +22,6 @@ router.get('/', async (req, res) => {
     where: q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { phone: { contains: q, mode: 'insensitive' } }] } : undefined,
     orderBy: { createdAt: 'desc' },
     take: 500,
-  });
-  res.json(customers);
-});
-
-// GET /api/customers/top-loyalty?limit=5 — dashboard widget, ranked by
-// current loyalty point balance (not lifetime points earned, since redeemed
-// points are already subtracted — this reflects what a customer could
-// redeem right now).
-router.get('/top-loyalty', async (req, res) => {
-  const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 5));
-  const customers = await prisma.customer.findMany({
-    where: { loyaltyPoints: { gt: 0 } },
-    orderBy: { loyaltyPoints: 'desc' },
-    take: limit,
   });
   res.json(customers);
 });
@@ -65,7 +50,7 @@ router.get('/top-due', async (req, res) => {
   res.json(customers);
 });
 
-// GET /api/customers/phone/:phone — POS lookup for loyalty
+// GET /api/customers/phone/:phone — POS customer lookup
 router.get('/phone/:phone', async (req, res) => {
   const customer = await prisma.customer.findUnique({ where: { phone: req.params.phone } });
   if (!customer) return res.status(404).json({ error: 'Customer not found' });
@@ -90,17 +75,6 @@ router.put('/:id/card', requirePerm('customers'), async (req, res) => {
   } catch (e) {
     res.status(e.code === 'P2002' ? 409 : 404).json({ error: e.code === 'P2002' ? 'That card is linked to another customer' : 'Customer not found' });
   }
-});
-
-// GET /api/customers/:id/portal-link — the customer's personal loyalty page.
-router.get('/:id/portal-link', async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id' });
-  const customer = await prisma.customer.findUnique({ where: { id } });
-  if (!customer) return res.status(404).json({ error: 'Customer not found' });
-  const origin = publicBaseUrl(req);
-  const url = `${origin.replace(/\/$/, '')}/me/${makePortalToken(id)}`;
-  res.json({ url, whatsappUrl: `https://wa.me/${customer.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Your loyalty & receipts page: ${url}`)}` });
 });
 
 router.post('/', requirePerm('customers'), async (req, res) => {

@@ -41,7 +41,7 @@ export function ReceiptActions({ invoiceId, className }: { invoiceId: number; cl
 
   return (
     <div className={`flex flex-wrap gap-2 ${className || ""}`}>
-      <Button type="button" variant="secondary" onClick={() => openReceiptPrint(invoiceId)}>
+      <Button type="button" variant="secondary" onClick={() => openReceiptPrint(invoiceId, () => show(t("qz.fallback"), "error"))}>
         <Printer className="h-4 w-4" aria-hidden="true" />
         {t("receipt.print")}
       </Button>

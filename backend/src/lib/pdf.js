@@ -119,9 +119,8 @@ function renderReceipt({ shop, invoice }, height) {
       totalLine(label, `- ${formatMoney(sym, invoice.discountAmount)}`);
     }
     if (shop.gstEnabled && invoice.taxAmount > 0) {
-      // Prices are MRP — GST-inclusive by law — so this is a breakup of
-      // tax already inside the total, not an addition to it.
-      totalLine('ภาษีมูลค่าเพิ่ม (รวมในราคา)', formatMoney(sym, invoice.taxAmount));
+      // Prices include VAT, so these split the total; they add nothing.
+      for (const [label, value] of doc_.vatLines(invoice)) totalLine(label, formatMoney(sym, value));
     }
     if (invoice.returnValue > 0) totalLine('หักคืนสินค้า', `- ${formatMoney(sym, invoice.returnValue)}`);
     if (invoice.creditApplied > 0) totalLine('ใช้เครดิตร้าน', `- ${formatMoney(sym, invoice.creditApplied)}`);

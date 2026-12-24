@@ -38,10 +38,8 @@ function buildReceiptHtml({ shop, invoice }) {
     totalRows.push([label, `- ${money(invoice.discountAmount)}`]);
   }
   if (shop.gstEnabled && invoice.taxAmount > 0) {
-    // Prices are MRP — GST-inclusive by law — so these are a breakup of
-    // tax already inside the total above, not additional charges. Labelled
-    // "(incl.)" so the receipt doesn't read as if they should be added.
-    totalRows.push(['ภาษีมูลค่าเพิ่ม (รวมในราคา)', money(invoice.taxAmount)]);
+    // Prices include VAT, so these split the total above; they add nothing.
+    for (const [label, value] of doc_.vatLines(invoice)) totalRows.push([label, money(value)]);
   }
   if (invoice.returnValue > 0) totalRows.push(['หักคืนสินค้า', `- ${money(invoice.returnValue)}`]);
   if (invoice.creditApplied > 0) totalRows.push(['ใช้เครดิตร้าน', `- ${money(invoice.creditApplied)}`]);

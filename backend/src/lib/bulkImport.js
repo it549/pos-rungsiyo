@@ -30,7 +30,7 @@ const SAMPLE_ROWS = [
 // "Selling Price", "selling-price", "SELLING_PRICE" all -> selling_price
 const normKey = (k) => String(k ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-async function parseRows(buffer, format) {
+async function parseRows(buffer, format, required = ['name', 'selling_price']) {
   let matrix;
   if (format === 'xlsx') {
     assertSafeZip(buffer);
@@ -50,8 +50,8 @@ async function parseRows(buffer, format) {
   }
   if (!matrix.length) return [];
   const header = matrix[0].map(normKey);
-  if (!header.includes('name') || !header.includes('selling_price')) {
-    throw httpError('The first row must be a header containing at least: name, selling_price', 400);
+  if (!required.every((c) => header.includes(c))) {
+    throw httpError(`The first row must be a header containing at least: ${required.join(', ')}`, 400);
   }
   const rows = [];
   matrix.slice(1).forEach((rec, i) => {
@@ -209,4 +209,4 @@ function sampleCsv() {
   return lines.join('\r\n') + '\r\n';
 }
 
-module.exports = { importProducts, sampleCsv, COLUMNS };
+module.exports = { importProducts, sampleCsv, COLUMNS, parseRows };

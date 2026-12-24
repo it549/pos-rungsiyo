@@ -1,3 +1,5 @@
+const fs = require('fs');
+const crypto = require('crypto');
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { requireAuth } = require('../middleware/auth');
@@ -139,6 +141,32 @@ async function loadInvoiceAndShop(id) {
   ]);
   return { invoice, shop };
 }
+
+// QZ Tray (the print agent on the till) prints without asking only when each
+// request is signed by the certificate it was told to trust. The certificate
+// and key live outside the repository; see docs/QZ_TRAY.md.
+const readIfSet = (file) => (file ? fs.promises.readFile(file, 'utf8') : null);
+
+router.get('/qz/certificate', async (req, res) => {
+  try {
+    res.type('text/plain').send((await readIfSet(process.env.QZ_CERT_PATH)) || '');
+  } catch (err) {
+    console.error('QZ certificate unreadable:', err.message);
+    res.status(500).json({ error: 'Could not read the printing certificate' });
+  }
+});
+
+router.post('/qz/sign', async (req, res) => {
+  const request = req.body?.request;
+  if (typeof request !== 'string' || !request || request.length > 10000) return res.status(400).json({ error: 'Invalid input' });
+  try {
+    const key = await readIfSet(process.env.QZ_KEY_PATH);
+    res.type('text/plain').send(key ? crypto.sign('sha512', Buffer.from(request), key).toString('base64') : '');
+  } catch (err) {
+    console.error('QZ signing failed:', err.message);
+    res.status(500).json({ error: 'Could not sign the print request' });
+  }
+});
 
 // GET /api/print/:invoiceId/receipt — a standalone, self-printing HTML page.
 // Loaded into a hidden iframe on the same page (see frontend/lib/print.ts),

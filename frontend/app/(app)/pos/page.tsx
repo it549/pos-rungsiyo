@@ -18,12 +18,14 @@ import { usePasswordConfirm } from "@/components/PasswordConfirm";
 import { api, ApiError, describeApiError } from "@/lib/api";
 import { formatMoney, round2, currencySymbolOf } from "@/lib/format";
 import { openReceiptPrint } from "@/lib/print";
+import { openDrawerViaQz, tillPrinter } from "@/lib/qz";
 import { effectivePrice, quoteSale } from "@/lib/quote";
 import { postDisplay } from "@/lib/display";
 import { paymentSoundEnabled, playPaymentConfirmation, setPaymentSoundEnabled } from "@/lib/paymentSound";
 import { resolveScan } from "@/lib/scanResolve";
 import { readScaleKg, scaleSupported } from "@/lib/scale";
 import { SerialPrompt } from "@/components/pos/SerialPrompt";
+import { PricePrompt } from "@/components/pos/PricePrompt";
 import { CustomerDisplayLink } from "@/components/pos/CustomerDisplayLink";
 import { paymentMethodKey } from "@/lib/enumLabels";
 import type { CartItem, Customer, Invoice, PaymentMethod, Product } from "@/lib/types";
@@ -63,6 +65,7 @@ export default function PosPage() {
   );
   const [cameraScannerOpen, setCameraScannerOpen] = useState(false);
   const [serialFor, setSerialFor] = useState<Product | null>(null);
+  const [priceFor, setPriceFor] = useState<{ product: Product; serial?: string } | null>(null);
   const [gstin, setGstin] = useState("");
   const [scaleBusy, setScaleBusy] = useState<number | null>(null);
 
@@ -101,6 +104,11 @@ export default function PosPage() {
   const addToCart = useCallback(
     (product: Product, serial?: string) => {
       setCompletedSale(null);
+      // Most of the catalogue starts unpriced: ask once, save it, then add.
+      if (!product.sellingPrice) {
+        setPriceFor({ product, serial });
+        return;
+      }
       // Serial/IMEI-tracked products are added by unit: scanning an IMEI adds
       // that exact unit; scanning the model's barcode asks for the IMEI(s).
       const asksSerial = Boolean(shop?.serialTracking && product.trackSerial);
@@ -257,9 +265,14 @@ export default function PosPage() {
       playPaymentConfirmation(`${money(invoice.totalAmount)}`, !paidCash);
       resetSale();
       // Cash sale + a drawer on the receipt printer: kick it open (best effort).
-      if (paidCash && shop?.cashDrawer && shop.autoPrintMethod !== "usb") api.post("/print/drawer").catch(() => {});
+      const till = tillPrinter();
+      if (till.enabled) {
+        if (paidCash && till.drawer) openDrawerViaQz().catch(() => show(t("qz.failed"), "error"));
+      } else if (paidCash && shop?.cashDrawer && shop.autoPrintMethod !== "usb") api.post("/print/drawer").catch(() => {});
       if (shop?.autoPrintReceipt) {
-        if (shop.autoPrintMethod === "usb") {
+        if (till.enabled) {
+          openReceiptPrint(invoice.id, () => show(t("qz.fallback"), "error"));
+        } else if (shop.autoPrintMethod === "usb") {
           // Send straight to the USB thermal printer — a plain async request,
           // NOT the modal window.print() dialog. On a Debian till with no
           // browser-configured printer that dialog has nothing to open and
@@ -391,6 +404,17 @@ export default function PosPage() {
         />
       )}
 
+      {priceFor && (
+        <PricePrompt
+          product={priceFor.product}
+          onClose={() => setPriceFor(null)}
+          onDone={(priced) => {
+            setPriceFor(null);
+            queryClient.invalidateQueries({ queryKey: queryKeys.products });
+            addToCart(priced, priceFor.serial);
+          }}
+        />
+      )}
       {serialFor && (
         <SerialPrompt
           product={serialFor}
@@ -627,7 +651,7 @@ export default function PosPage() {
               placeholder={t("pos.walkIn")}
             />
             {shop?.gstEnabled && (
-              <Field label={t("pos.customerGstin")} value={gstin} maxLength={15} onChange={(e) => setGstin(e.target.value.toUpperCase())} placeholder="0000000000000" />
+              <Field label={t("pos.customerGstin")} value={gstin} maxLength={13} inputMode="numeric" onChange={(e) => setGstin(e.target.value.replace(/\D/g, ""))} placeholder="0000000000000" />
             )}
           </Card>
 

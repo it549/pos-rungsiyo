@@ -14,4 +14,15 @@ const ZONE = { timeZone: 'Asia/Bangkok' };
 const date = (d) => new Date(d).toLocaleDateString('th-TH', { ...ZONE, day: 'numeric', month: 'short', year: 'numeric' });
 const dateTime = (d) => new Date(d).toLocaleString('th-TH', { ...ZONE, dateStyle: 'short', timeStyle: 'short' });
 
-module.exports = { FOOTER, payment, customerName, date, dateTime };
+// The two lines a Thai tax invoice needs when prices include VAT:
+// [label, amount] for the value before tax and for the tax itself.
+function vatLines(invoice) {
+  const rates = [...new Set((invoice.items || []).map((i) => i.taxRate).filter((r) => r > 0))];
+  const before = Math.round((invoice.totalAmount - invoice.taxAmount) * 100) / 100;
+  return [
+    ['จำนวนเงินก่อนภาษี', before],
+    [rates.length === 1 ? `ภาษีมูลค่าเพิ่ม ${rates[0]}%` : 'ภาษีมูลค่าเพิ่ม', invoice.taxAmount],
+  ];
+}
+
+module.exports = { vatLines, FOOTER, payment, customerName, date, dateTime };

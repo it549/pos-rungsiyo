@@ -58,7 +58,7 @@ const checkoutSchema = z
     refundMode: z.enum(['CASH', 'CREDIT']).default('CASH'),
     // Existing store credit the customer spends on this bill.
     creditApplied: z.number().min(0).default(0),
-    customerGstin: z.string().trim().toUpperCase().regex(/^[0-9A-Z]{15}$/, 'GSTIN must be 15 characters').optional().or(z.literal('')),
+    customerGstin: z.string().trim().regex(/^\d{13}$/, 'Tax ID must be 13 digits').optional().or(z.literal('')),
   })
   .refine((d) => d.items.length > 0 || d.returns.length > 0 || d.duePaid > 0, {
     message: 'Add an item to sell, a return, or a previous due to collect',

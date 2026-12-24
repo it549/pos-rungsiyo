@@ -1,6 +1,7 @@
 const PDFDocument = require('pdfkit');
 const { usePdfFonts, FONT, FONT_BOLD } = require('./pdfFonts');
 
+const doc_ = require('./docLabels');
 const { formatMoney } = require('./format');
 const GREEN = '#0d3b28';
 
@@ -18,20 +19,21 @@ function buildPurchaseOrderPdf({ shop, order }) {
     const money = (n) => formatMoney(sym, n);
 
     doc.font(FONT_BOLD).fontSize(18).fillColor(GREEN).text(shop.shopName, L, 40);
+    doc.y += 4;
     doc.font(FONT).fontSize(9).fillColor('#66746b').text([shop.address1, shop.city, shop.state].filter(Boolean).join(', '));
-    if (shop.gstEnabled && shop.gstNumber) doc.text(`Tax ID: ${shop.gstNumber}`);
-    doc.font(FONT_BOLD).fontSize(20).fillColor('#17251d').text('PURCHASE ORDER', L, 40, { width: W, align: 'right' });
-    doc.font(FONT).fontSize(9).fillColor('#66746b').text(`No: ${order.number}`, L, 66, { width: W, align: 'right' }).text(`Date: ${new Date(order.createdAt).toLocaleDateString('en-GB')}`, { width: W, align: 'right' });
+    if (shop.gstEnabled && shop.gstNumber) doc.text(`เลขประจำตัวผู้เสียภาษี ${shop.gstNumber}`);
+    doc.font(FONT_BOLD).fontSize(20).fillColor('#17251d').text('ใบสั่งซื้อ', L, 40, { width: W, align: 'right' });
+    doc.font(FONT).fontSize(9).fillColor('#66746b').text(`เลขที่: ${order.number}`, L, 66, { width: W, align: 'right' }).text(`วันที่: ${doc_.date(order.createdAt)}`, { width: W, align: 'right' });
 
     let y = 120;
-    doc.font(FONT_BOLD).fontSize(8).fillColor('#66746b').text('SUPPLIER', L, y);
+    doc.font(FONT_BOLD).fontSize(8).fillColor('#66746b').text('ผู้จำหน่าย', L, y);
     doc.font(FONT_BOLD).fontSize(11).fillColor('#17251d').text(order.supplier.name, L, y + 12);
     doc.font(FONT).fontSize(9).fillColor('#66746b');
-    for (const line of [order.supplier.address, order.supplier.phone && `Ph: ${order.supplier.phone}`, order.supplier.email, order.supplier.gstin && `Tax ID: ${order.supplier.gstin}`].filter(Boolean)) doc.text(line, L);
+    for (const line of [order.supplier.address, order.supplier.phone && `โทร. ${order.supplier.phone}`, order.supplier.email, order.supplier.gstin && `เลขประจำตัวผู้เสียภาษี ${order.supplier.gstin}`].filter(Boolean)) doc.text(line, L);
     y = doc.y + 16;
 
     const cols = [
-      ['#', 24, 'left'], ['Item', W - 24 - 70 - 90 - 90, 'left'], ['Qty', 70, 'right'], ['Unit cost', 90, 'right'], ['Amount', 90, 'right'],
+      ['#', 24, 'left'], ['รายการ', W - 24 - 70 - 90 - 90, 'left'], ['จำนวน', 70, 'right'], ['ต้นทุนต่อหน่วย', 90, 'right'], ['จำนวนเงิน', 90, 'right'],
     ];
     doc.rect(L, y, W, 20).fill(GREEN);
     let x = L;
@@ -50,8 +52,8 @@ function buildPurchaseOrderPdf({ shop, order }) {
       doc.moveTo(L, y).lineTo(L + W, y).lineWidth(0.5).strokeColor('#dfe6df').stroke();
     });
     y += 10;
-    doc.font(FONT_BOLD).fontSize(11).fillColor(GREEN).text(`Total ${money(order.totalCost)}`, L, y, { width: W, align: 'right' });
-    if (order.notes) doc.font(FONT).fontSize(9).fillColor('#66746b').text(`Notes: ${order.notes}`, L, y + 30, { width: W });
+    doc.font(FONT_BOLD).fontSize(11).fillColor(GREEN).text(`รวมทั้งสิ้น ${money(order.totalCost)}`, L, y, { width: W, align: 'right' });
+    if (order.notes) doc.font(FONT).fontSize(9).fillColor('#66746b').text(`หมายเหตุ: ${order.notes}`, L, y + 30, { width: W });
     doc.end();
   });
 }

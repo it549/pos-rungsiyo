@@ -3,6 +3,7 @@
 // renderer in pdf.js.
 
 
+const doc_ = require('./docLabels');
 const { formatMoney, esc } = require('./format');
 // Builds a standalone, self-printing HTML receipt. Loaded into a hidden
 // same-page iframe (see frontend/lib/print.ts) rather than a new tab, it
@@ -12,8 +13,7 @@ const { formatMoney, esc } = require('./format');
 function buildReceiptHtml({ shop, invoice }) {
   const sym = shop.currencySymbol || '฿';
   const money = (n) => formatMoney(sym, n);
-  const date = new Date(invoice.createdAt || Date.now());
-  const dateStr = date.toLocaleString();
+  const dateStr = doc_.dateTime(invoice.createdAt || Date.now());
 
   const itemRows = invoice.items
     .map(
@@ -21,7 +21,7 @@ function buildReceiptHtml({ shop, invoice }) {
         <tr>
           <td>${esc(it.name)}${
             shop.gstEnabled && shop.showGst && it.taxRate > 0
-              ? `<div class="sub">VAT @ ${it.taxRate}%</div>`
+              ? `<div class="sub">VAT ${it.taxRate}%</div>`
               : ''
           }${(it.serials || []).map((s) => `<div class="sub">S/N ${esc(s.serial)}</div>`).join('')}</td>
           <td class="num">${it.quantity}${it.unit ? ` ${esc(it.unit)}` : ''}</td>
@@ -32,19 +32,19 @@ function buildReceiptHtml({ shop, invoice }) {
     .join('');
 
   const totalRows = [];
-  totalRows.push(['Subtotal', money(invoice.subtotal)]);
+  totalRows.push(['รวมเป็นเงิน', money(invoice.subtotal)]);
   if (invoice.discountAmount > 0) {
-    const label = invoice.discountType === 'percent' ? `Discount (${invoice.discountValue}%)` : 'Discount';
+    const label = invoice.discountType === 'percent' ? `ส่วนลด (${invoice.discountValue}%)` : 'ส่วนลด';
     totalRows.push([label, `- ${money(invoice.discountAmount)}`]);
   }
   if (shop.gstEnabled && invoice.taxAmount > 0) {
     // Prices are MRP — GST-inclusive by law — so these are a breakup of
     // tax already inside the total above, not additional charges. Labelled
     // "(incl.)" so the receipt doesn't read as if they should be added.
-    totalRows.push(['VAT (incl.)', money(invoice.taxAmount)]);
+    totalRows.push(['ภาษีมูลค่าเพิ่ม (รวมในราคา)', money(invoice.taxAmount)]);
   }
-  if (invoice.returnValue > 0) totalRows.push(['Returns', `- ${money(invoice.returnValue)}`]);
-  if (invoice.creditApplied > 0) totalRows.push(['Store credit used', `- ${money(invoice.creditApplied)}`]);
+  if (invoice.returnValue > 0) totalRows.push(['หักคืนสินค้า', `- ${money(invoice.returnValue)}`]);
+  if (invoice.creditApplied > 0) totalRows.push(['ใช้เครดิตร้าน', `- ${money(invoice.creditApplied)}`]);
 
   // With returns/credit, the customer pays (or is refunded) the net, not the
   // raw sale total. Decide the bold bottom line accordingly.
@@ -56,13 +56,13 @@ function buildReceiptHtml({ shop, invoice }) {
   // below — otherwise the receipt shows e.g. "Returns -500 / REFUND 200"
   // with no explanation for where the other 300 went.
   if (hasRefund && invoice.previousDuePaid > 0) {
-    totalRows.push(['Old Due Cleared', `- ${money(invoice.previousDuePaid)}`]);
+    totalRows.push(['ชำระยอดค้างเดิม', `- ${money(invoice.previousDuePaid)}`]);
   }
   const grandLabel = hasRefund
-    ? `REFUND (${invoice.refundMode === 'CREDIT' ? 'store credit' : 'cash'})`
+    ? `คืนเงิน (${invoice.refundMode === 'CREDIT' ? 'เครดิตร้าน' : 'เงินสด'})`
     : invoice.returnValue > 0 || invoice.creditApplied > 0
-      ? 'NET PAYABLE'
-      : 'GRAND TOTAL';
+      ? 'ยอดชำระสุทธิ'
+      : 'ยอดรวมทั้งสิ้น';
   const grandValue = hasRefund ? invoice.refundValue : payable;
 
   return `<!doctype html>
@@ -132,19 +132,19 @@ function buildReceiptHtml({ shop, invoice }) {
     <p class="center muted">
       ${esc(shop.address1)}${shop.address2 ? `, ${esc(shop.address2)}` : ''}<br>
       ${[shop.city, shop.state].filter(Boolean).map(esc).join(', ')}
-      ${shop.phone ? `<br>Ph: ${esc(shop.phone)}` : ''}
-      ${shop.gstEnabled && shop.gstNumber ? `<br>Tax ID: ${esc(shop.gstNumber)}` : ''}
+      ${shop.phone ? `<br>โทร. ${esc(shop.phone)}` : ''}
+      ${shop.gstEnabled && shop.gstNumber ? `<br>เลขประจำตัวผู้เสียภาษี ${esc(shop.gstNumber)}` : ''}
     </p>
     <hr class="rule">
     <p class="muted">
       ${esc(dateStr)}<br>
-      Bill: #${esc(invoice.invoiceNumber)}<br>
-      Cust: ${esc(invoice.customerName || 'Walk-in Customer')}${invoice.customerPhone ? ` · ${esc(invoice.customerPhone)}` : ''}
+      เลขที่: ${esc(invoice.invoiceNumber)}<br>
+      ลูกค้า: ${esc(doc_.customerName(invoice.customerName))}${invoice.customerPhone ? ` · ${esc(invoice.customerPhone)}` : ''}
     </p>
     <hr class="rule">
     <table>
       <thead>
-        <tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr>
+        <tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">ราคา</th><th class="num">รวม</th></tr>
       </thead>
       <tbody>${itemRows}</tbody>
     </table>
@@ -158,19 +158,19 @@ function buildReceiptHtml({ shop, invoice }) {
         ? ''
         : `<hr class="rule">
     <table class="totals">
-      <tr><td>Paid (${esc(invoice.paymentMethod)})</td><td class="num">${money(invoice.amountPaid)}</td></tr>
+      <tr><td>รับชำระ (${esc(doc_.payment(invoice.paymentMethod))})</td><td class="num">${money(invoice.amountPaid)}</td></tr>
       ${
         invoice.previousDuePaid > 0
-          ? `<tr><td>Old Due Cleared</td><td class="num">${money(invoice.previousDuePaid)}</td></tr>
-      <tr class="grand"><td>Total Collected</td><td class="num">${money(invoice.amountPaid + invoice.previousDuePaid)}</td></tr>`
+          ? `<tr><td>ชำระยอดค้างเดิม</td><td class="num">${money(invoice.previousDuePaid)}</td></tr>
+      <tr class="grand"><td>รับเงินรวม</td><td class="num">${money(invoice.amountPaid + invoice.previousDuePaid)}</td></tr>`
           : ''
       }
-      ${invoice.changeDue > 0 ? `<tr><td>Change</td><td class="num">${money(invoice.changeDue)}</td></tr>` : ''}
-      ${invoice.dueAmount > 0 ? `<tr><td>Balance Due</td><td class="num">${money(invoice.dueAmount)}</td></tr>` : ''}
+      ${invoice.changeDue > 0 ? `<tr><td>เงินทอน</td><td class="num">${money(invoice.changeDue)}</td></tr>` : ''}
+      ${invoice.dueAmount > 0 ? `<tr><td>ค้างชำระ</td><td class="num">${money(invoice.dueAmount)}</td></tr>` : ''}
     </table>`
     }
     <hr class="rule">
-    <p class="footer">${esc(shop.receiptFooter || 'Thank You! Visit Again.').replace(/\n/g, '<br>')}</p>
+    <p class="footer">${esc(shop.receiptFooter || doc_.FOOTER).replace(/\n/g, '<br>')}</p>
   </div>
 </body>
 </html>`;

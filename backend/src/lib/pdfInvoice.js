@@ -88,6 +88,7 @@ async function buildInvoicePdf({ shop, invoice }) {
     doc.font(FONT_BOLD).fontSize(11).fillColor('#17251d').text(doc_.customerName(invoice.customerName), L, y + 12);
     doc.font(FONT).fontSize(9).fillColor(MUTED);
     if (invoice.customerPhone) doc.text(`โทร. ${invoice.customerPhone}`, L);
+    if (invoice.customerGstin) doc.text(`เลขประจำตัวผู้เสียภาษี ${invoice.customerGstin}`, L);
     y = doc.y + 14;
 
     // ---- items table ----
@@ -161,7 +162,7 @@ async function buildInvoicePdf({ shop, invoice }) {
     trow('รวมเป็นเงิน', money(invoice.subtotal));
     if (invoice.discountAmount > 0) trow(invoice.discountType === 'percent' ? `ส่วนลด (${invoice.discountValue}%)` : 'ส่วนลด', `- ${money(invoice.discountAmount)}`);
     if (shop.gstEnabled && invoice.taxAmount > 0) {
-      trow('ภาษีมูลค่าเพิ่ม (รวมในราคา)', money(invoice.taxAmount));
+      for (const [label, value] of doc_.vatLines(invoice)) trow(label, money(value));
     }
     if (invoice.returnValue > 0) trow('หักคืนสินค้า', `- ${money(invoice.returnValue)}`);
     if (invoice.creditApplied > 0) trow('ใช้เครดิตร้าน', `- ${money(invoice.creditApplied)}`);

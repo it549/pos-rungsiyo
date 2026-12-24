@@ -1,3 +1,5 @@
+import { printReceiptViaQz, tillPrinter } from "@/lib/qz";
+
 // Shared with ReceiptActions.tsx (manual Print button) and the POS page's
 // auto-print-after-sale option, so both go through the exact same flow.
 //
@@ -30,7 +32,18 @@ function getPrintFrame(): HTMLIFrameElement {
   return frame;
 }
 
-export function openReceiptPrint(invoiceId: number) {
+// Uses QZ Tray when this till is set up for it, and falls back to the browser
+// dialog (telling the caller) if the agent or printer cannot be reached.
+export function openReceiptPrint(invoiceId: number, onFallback?: () => void) {
+  if (!tillPrinter().enabled) return printInBrowser(invoiceId);
+  printReceiptViaQz(invoiceId).catch((err) => {
+    console.error("QZ Tray printing failed:", err);
+    onFallback?.();
+    printInBrowser(invoiceId);
+  });
+}
+
+function printInBrowser(invoiceId: number) {
   const frame = getPrintFrame();
   // Print from the PARENT once the receipt has loaded, rather than relying on
   // an inline `onload="window.print()"` inside the receipt document:

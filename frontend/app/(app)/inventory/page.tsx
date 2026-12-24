@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { Barcode as BarcodeIcon, FileUp, Globe, ImageIcon, PackagePlus, Pencil, Plus, ScanBarcode, Search, Tag, Trash2 } from "lucide-react";
 import { BulkImportPanel } from "@/components/BulkImportPanel";
+import { PriceImportPanel } from "@/components/PriceImportPanel";
 import { can } from "@/lib/perm";
 import { useMe } from "@/hooks/useAuth";
 import { Card } from "@/components/ui/Card";
@@ -31,15 +32,16 @@ export default function InventoryPage() {
   const [stockTarget, setStockTarget] = useState<Product | null>(null);
   const [labelTarget, setLabelTarget] = useState<Product | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [pricesOpen, setPricesOpen] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(false);
   const { data: me } = useMe();
   const canEdit = can(me, "inventory");
   const { data: shop } = useShopSettings();
-  const [page, setPage] = useState(0);
-  const { data, isLoading } = useProductPage(search, page);
-  const products = data?.items;
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PRODUCT_PAGE_SIZE));
-  // Deleting the last row of the last page would otherwise leave it empty.
+  const [page, setPage] = useState(0);
+  const { data, isLoading } = useProductPage(search, page);
+  const products = data?.items;
+  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PRODUCT_PAGE_SIZE));
+  // Deleting the last row of the last page would otherwise leave it empty.
   if (data && page >= pages) setPage(pages - 1);
   const deleteProduct = useDeleteProduct();
   const { show } = useToast();
@@ -76,7 +78,7 @@ export default function InventoryPage() {
     [show, t]
   );
 
-  useBarcodeScanner({ onScan: handleScan, enabled: modal === null && stockTarget === null && !importOpen && !lookupOpen });
+  useBarcodeScanner({ onScan: handleScan, enabled: modal === null && stockTarget === null && !importOpen && !pricesOpen && !lookupOpen });
 
   async function handleDelete(product: Product) {
     if (!window.confirm(t("inventory.confirmDelete", { name: product.name }))) return;
@@ -100,6 +102,10 @@ export default function InventoryPage() {
         </div>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setPricesOpen((v) => !v)} aria-expanded={pricesOpen}>
+              <Tag className="h-4 w-4" aria-hidden="true" />
+              {t("priceImport.title")}
+            </Button>
             <Button variant="secondary" onClick={() => setImportOpen((v) => !v)} aria-expanded={importOpen}>
               <FileUp className="h-4 w-4" aria-hidden="true" />
               {t("inventory.bulkImport")}
@@ -115,6 +121,7 @@ export default function InventoryPage() {
           </div>
         )}
       </div>
+      {pricesOpen && canEdit && <PriceImportPanel onClose={() => setPricesOpen(false)} />}
       {importOpen && canEdit && <BulkImportPanel onClose={() => setImportOpen(false)} />}
 
       <Card className="p-5">
@@ -123,9 +130,9 @@ export default function InventoryPage() {
           <input
             type="search"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
             }}
             placeholder={t("inventory.searchPlaceholder")}
             aria-label={t("inventory.searchAria")}
@@ -191,7 +198,7 @@ export default function InventoryPage() {
                       <td className="py-2.5 pr-4 font-mono text-xs text-foreground/60">{product.barcode}</td>
                       <td className="py-2.5 pr-4 text-foreground/60">{product.category || "—"}</td>
                       {shop?.gstEnabled && (
-                        <td className="py-2.5 pr-4 text-right text-foreground/60">{product.taxRate}%</td>
+                        <td className="py-2.5 pr-4 text-right text-foreground/60">{shop?.gstEnabled ? product.taxRate || shop.defaultTaxRate : product.taxRate}%</td>
                       )}
                       <td className="py-2.5 pr-4 text-right text-foreground/70">{money(product.purchasePrice)}</td>
                       <td className="py-2.5 pr-4 text-right text-foreground/70">
@@ -267,18 +274,18 @@ export default function InventoryPage() {
               </tbody>
             </table>
           </div>
-        )}
-        {data && data.total > PRODUCT_PAGE_SIZE && (
-          <nav aria-label={t("inventory.pages")} className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-foreground/60">
-            <span>
-              {t("inventory.pageRange", { from: page * PRODUCT_PAGE_SIZE + 1, to: Math.min((page + 1) * PRODUCT_PAGE_SIZE, data.total), total: data.total })}
-            </span>
-            <span className="flex items-center gap-2">
-              <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>{t("inventory.prevPage")}</Button>
-              <span className="tabular-nums">{page + 1} / {pages}</span>
-              <Button variant="secondary" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{t("inventory.nextPage")}</Button>
-            </span>
-          </nav>
+        )}
+        {data && data.total > PRODUCT_PAGE_SIZE && (
+          <nav aria-label={t("inventory.pages")} className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-foreground/60">
+            <span>
+              {t("inventory.pageRange", { from: page * PRODUCT_PAGE_SIZE + 1, to: Math.min((page + 1) * PRODUCT_PAGE_SIZE, data.total), total: data.total })}
+            </span>
+            <span className="flex items-center gap-2">
+              <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>{t("inventory.prevPage")}</Button>
+              <span className="tabular-nums">{page + 1} / {pages}</span>
+              <Button variant="secondary" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{t("inventory.nextPage")}</Button>
+            </span>
+          </nav>
         )}
       </Card>
 

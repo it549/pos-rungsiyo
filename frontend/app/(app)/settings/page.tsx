@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TillPrinterCard } from "@/components/TillPrinterCard";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
@@ -97,7 +98,7 @@ export default function SettingsPage() {
 
       {tab === "Company" && <CompanyTab settings={settings} />}
       {tab === "Tax" && <TaxTab settings={settings} />}
-      {tab === "Receipt" && <ReceiptTab settings={settings} />}
+      {tab === "Receipt" && <div className="flex flex-col gap-4"><ReceiptTab settings={settings} /><TillPrinterCard /></div>}
       {tab === "Features" && <FeaturesTab settings={settings} />}
       {tab === "Invoice & signature" && <InvoiceTab settings={settings} />}
       {tab === "Password" && <PasswordTab />}

@@ -41,6 +41,12 @@ function effectivePrice(product) {
   return round2(product.sellingPrice - amt);
 }
 
+function vatIncluded(items) {
+  const byRate = new Map();
+  for (const it of items) if (it.taxRate > 0) byRate.set(it.taxRate, round2((byRate.get(it.taxRate) || 0) + it.total));
+  return round2([...byRate].reduce((sum, [rate, total]) => sum + round2(total - total / (1 + rate / 100)), 0));
+}
+
 /**
  * @param {Array<{product, quantity}>} lines  product = catalog row (authoritative price/tax)
  * @param {object} opts { discountType, discountValue, settings }
@@ -76,7 +82,8 @@ function computeSale(lines, opts) {
     const share = subtotal > 0 ? base / subtotal : 0;
     const lineDiscount = round2(discountAmount * share);
     const discountedBase = round2(base - lineDiscount); // still inclusive — the actual line charge
-    const rate = gstEnabled ? l.product.taxRate || 0 : 0;
+    // Shelf prices include VAT; a product without its own rate uses the shop's.
+    const rate = gstEnabled ? l.product.taxRate || settings.defaultTaxRate || 0 : 0;
     const taxAmount = rate > 0 ? round2(discountedBase - discountedBase / (1 + rate / 100)) : 0;
     return {
       productId: l.product.id,
@@ -90,7 +97,9 @@ function computeSale(lines, opts) {
     };
   });
 
-  const taxAmount = round2(items.reduce((a, it) => a + it.taxAmount, 0));
+  // VAT is backed out of each rate's total, not summed from rounded lines, so
+  // the document's figures agree with each other (146.00 -> 136.45 + 9.55).
+  const taxAmount = vatIncluded(items);
 
   const totalAmount = round2(subtotal - discountAmount);
 

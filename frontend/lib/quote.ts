@@ -47,14 +47,14 @@ export function quoteSale({ cart, discountType, discountValue, settings }: Quote
   else if (discountType === "amount") discountAmount = round2(Math.min(discountValue, subtotal));
   discountAmount = Math.max(0, Math.min(discountAmount, subtotal));
 
-  let taxAmount = 0;
+  const byRate = new Map<number, number>();
   cart.forEach((c, i) => {
     const share = subtotal > 0 ? bases[i] / subtotal : 0;
     const discountedBase = round2(bases[i] - round2(discountAmount * share)); // still inclusive
-    const rate = gstEnabled ? c.product.taxRate || 0 : 0;
-    const lineTax = rate > 0 ? round2(discountedBase - discountedBase / (1 + rate / 100)) : 0;
-    taxAmount = round2(taxAmount + lineTax);
+    const rate = gstEnabled ? c.product.taxRate || settings?.defaultTaxRate || 0 : 0;
+    if (rate > 0) byRate.set(rate, round2((byRate.get(rate) || 0) + discountedBase));
   });
+  const taxAmount = round2([...byRate].reduce((sum, [rate, incl]) => sum + round2(incl - incl / (1 + rate / 100)), 0));
 
   const total = round2(subtotal - discountAmount); // tax is already included, not added again
 

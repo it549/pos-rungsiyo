@@ -15,7 +15,7 @@ import { isAdmin } from "@/lib/perm";
 const ACTIONS = [
   "LOGIN_FAILED", "PASSWORD_CHANGED", "USER_CREATED", "USER_UPDATED",
   "DISCOUNT_APPLIED", "RETURN_PROCESSED", "DUE_SETTLED",
-  "PRICE_CHANGED", "STOCK_ADJUSTED", "STOCK_RECEIVED", "PRODUCTS_IMPORTED", "PRODUCT_DELETED",
+  "PRICE_CHANGED", "STOCK_ADJUSTED", "STOCK_RECEIVED", "PRODUCTS_IMPORTED", "PRICES_IMPORTED", "PRODUCT_DELETED",
   "SETTINGS_CHANGED",
 ] as const;
 
@@ -53,6 +53,7 @@ const VALUES: Record<string, Record<string, TranslationKey>> = {
 };
 
 const REASONS: Record<string, TranslationKey> = {
+  "priced at the counter": "audit.reason.pricedAtCounter",
   "password reset": "audit.reason.passwordReset",
   "signature uploaded": "audit.reason.signatureUploaded",
   "signature removed": "audit.reason.signatureRemoved",

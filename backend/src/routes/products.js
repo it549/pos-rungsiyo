@@ -6,6 +6,7 @@ const { requireAuth, requirePerm } = require('../middleware/auth');
 const { saveProductImage, fetchRemoteProductImage, readProductImage, NAME_RE: IMAGE_NAME_RE } = require('../lib/productImages');
 const { lookupProducts } = require('../lib/productLookup');
 const { importProducts, sampleCsv, COLUMNS } = require('../lib/bulkImport');
+const { importPrices } = require('../lib/priceImport');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -193,6 +194,59 @@ router.post('/import', requirePerm('inventory'), express.raw({ type: () => true,
     if (!err.status) console.error('bulk import failed', err);
     res.status(err.status || 500).json({ error: err.status ? err.message : 'Import failed — nothing was imported' });
   }
+});
+
+// A price sheet to fill in: every product with its current price (blank when
+// it has none). Upload it again through POST /prices.
+router.get('/prices/sheet.csv', requirePerm('inventory'), async (req, res) => {
+  const products = await prisma.product.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }] });
+  // A leading =, +, - or @ would run as a formula when Excel opens the file.
+  const cell = (v) => {
+    const s = String(v ?? '').replace(/^(?=[=+\-@])/, "'");
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [['product_id', 'sku', 'name', 'unit', 'selling_price'].join(',')];
+  for (const p of products) lines.push([p.id, p.sku, p.name, p.unit, p.sellingPrice || ''].map(cell).join(','));
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', 'attachment; filename="price-sheet.csv"');
+  res.send('\uFEFF' + lines.join('\r\n') + '\r\n');
+});
+
+router.post('/prices', requirePerm('inventory'), express.raw({ type: () => true, limit: '8mb' }), async (req, res) => {
+  const format = req.query.format === 'xlsx' ? 'xlsx' : 'csv';
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: 'Send the file as the request body' });
+  try {
+    const dryRun = ['1', 'true'].includes(String(req.query.dry_run));
+    const report = await importPrices(req.body, format, { dryRun });
+    if (!dryRun) {
+      const { total, committed, errors } = report;
+      await audit(prisma, req, 'PRICES_IMPORTED', 'Product', 'bulk', { after: { total, committed, errors } });
+    }
+    res.json(report);
+  } catch (err) {
+    if (!err.status) console.error('price import failed', err);
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Import failed — no price was changed' });
+  }
+});
+
+// POST /api/products/:id/price — the counter's way to price an unpriced item.
+// Any signed-in seller may do it, but only while the price is still zero;
+// changing an existing price needs the inventory permission (PUT /:id).
+router.post('/:id/price', async (req, res) => {
+  const id = Number(req.params.id);
+  const parsed = z.object({ sellingPrice: z.number().positive().max(1e9) }).safeParse(req.body);
+  if (!Number.isInteger(id) || !parsed.success) return res.status(400).json({ error: 'Enter a price above zero' });
+  const sellingPrice = Math.round(parsed.data.sellingPrice * 100) / 100;
+  if (!sellingPrice) return res.status(400).json({ error: 'Enter a price above zero' });
+
+  const product = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.product.updateMany({ where: { id, sellingPrice: 0 }, data: { sellingPrice } });
+    if (!count) return null;
+    await audit(tx, req, 'PRICE_CHANGED', 'Product', id, { before: { sellingPrice: 0 }, after: { sellingPrice }, reason: 'priced at the counter' });
+    return tx.product.findUnique({ where: { id } });
+  });
+  if (!product) return res.status(409).json({ error: 'This product already has a price — reload it' });
+  res.json(product);
 });
 
 // GET /api/products/scan/:code — one lookup for whatever a scanner reads:

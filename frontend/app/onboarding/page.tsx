@@ -75,7 +75,7 @@ export default function OnboardingPage() {
   const accountForm = useForm<AccountForm>({ resolver: zodResolver(accountSchema) });
   const shopForm = useForm<ShopForm>({
     resolver: zodResolver(shopSchema),
-    defaultValues: { currencyCode: "INR", lowStockAlert: 5, defaultTaxRate: 0 },
+    defaultValues: { currencyCode: "THB", lowStockAlert: 5, defaultTaxRate: 0 },
   });
 
   async function onAccountSubmit(values: AccountForm) {

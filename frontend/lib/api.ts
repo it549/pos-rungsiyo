@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, onResponse?: (res: Response) => void): Promise<T> {
   // FormData bodies must NOT get a manual Content-Type — the browser needs
   // to set it itself, multipart boundary included, or the server can't
   // parse the body at all.
@@ -42,6 +42,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError("Network error — check your connection and try again", 0);
   }
 
+  onResponse?.(res);
   if (res.status === 204) return undefined as T;
 
   const contentType = res.headers.get("content-type") || "";
@@ -70,6 +71,15 @@ export function describeApiError(err: unknown, fallback = "Something went wrong"
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
+
+  // A list endpoint that reports how many rows match in total.
+  getPage: async <T>(path: string) => {
+    let total = 0;
+    const items = await request<T[]>(path, undefined, (res) => {
+      total = Number(res.headers.get("X-Total-Count")) || 0;
+    });
+    return { items, total };
+  },
   post: <T>(path: string, data?: unknown) =>
     request<T>(path, { method: "POST", body: data !== undefined ? JSON.stringify(data) : undefined }),
   put: <T>(path: string, data?: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(data) }),

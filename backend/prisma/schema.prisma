@@ -35,8 +35,8 @@ model ShopSettings {
   phone          String?
   email          String?
   // Currency
-  currencyCode   String   @default("INR") // INR | USD | EUR | GBP
-  currencySymbol String   @default("Rs.")
+  currencyCode   String   @default("THB")
+  currencySymbol String   @default("฿")
   // Tax / GST
   gstEnabled     Boolean  @default(false)
   gstNumber      String?

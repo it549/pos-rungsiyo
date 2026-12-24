@@ -13,6 +13,9 @@ export const en = {
   "nav.posShort": "POS",
   "nav.more": "More",
 
+  "language.change": "Change language",
+  "language.label": "Language",
+
   "shell.search": "Search",
   "shell.searchPlaceholder": "Search products, jump to a page…",
   "shell.closeMenu": "Close menu",
@@ -100,6 +103,10 @@ export const en = {
   "dashboard.ariaBar": "{date} — {amount} · {count} bills",
   "dashboard.viewAll": "View all",
 
+  "inventory.pages": "Product pages",
+  "inventory.pageRange": "{from}–{to} of {total}",
+  "inventory.prevPage": "Previous",
+  "inventory.nextPage": "Next",
   "inventory.title": "Inventory",
   "inventory.subtitle": "Scan a barcode to jump to a product, or use the edit and stock icons on each row.",
   "inventory.bulkImport": "Bulk import",

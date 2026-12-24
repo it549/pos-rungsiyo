@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Product } from "@/lib/types";
 import { queryKeys } from "@/lib/queryKeys";
@@ -34,6 +34,19 @@ export function useProducts(search = "") {
   });
 }
 
+export const PRODUCT_PAGE_SIZE = 50;
+
+export function useProductPage(search: string, page: number) {
+  const params = new URLSearchParams({ limit: String(PRODUCT_PAGE_SIZE), offset: String(page * PRODUCT_PAGE_SIZE) });
+  if (search) params.set("q", search);
+  return useQuery({
+    queryKey: ["products", "page", search, page],
+    queryFn: () => api.getPage<Product>(`/products?${params}`),
+    // Keep the current rows on screen while the next page loads.
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useLowStock() {
   return useQuery({
     queryKey: ["products", "low-stock"],

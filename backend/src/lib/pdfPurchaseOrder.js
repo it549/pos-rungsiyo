@@ -14,7 +14,7 @@ function buildPurchaseOrderPdf({ shop, order }) {
     doc.on('error', reject);
     const L = 40;
     const W = doc.page.width - 80;
-    const sym = shop.currencySymbol || 'Rs.';
+    const sym = shop.currencySymbol || '฿';
     const money = (n) => formatMoney(sym, n);
 
     doc.font(FONT_BOLD).fontSize(18).fillColor(GREEN).text(shop.shopName, L, 40);

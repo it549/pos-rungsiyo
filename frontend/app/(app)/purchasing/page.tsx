@@ -13,7 +13,8 @@ import { useShopSettings } from "@/hooks/useShopSettings";
 import { useToast } from "@/components/Toast";
 import { Select } from "@/components/ui/Select";
 import { useProducts } from "@/hooks/useProducts";
-import { useTranslation } from "@/components/I18nProvider";
+import { useTranslation } from "@/components/I18nProvider";
+import { localeOf } from "@/lib/i18n";
 import { purchaseOrderStatusLabel } from "@/lib/enumLabels";
 import type { Supplier } from "@/lib/types";
 import { queryKeys } from "@/lib/queryKeys";
@@ -28,7 +29,7 @@ export default function PurchasingPage() {
   const { data: shop } = useShopSettings();
   const sym = currencySymbolOf(shop);
   const { show } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"reorder" | "orders" | "suppliers">("reorder");
   const [receiving, setReceiving] = useState<number | null>(null);
@@ -86,7 +87,7 @@ export default function PurchasingPage() {
             <tbody className="divide-y divide-border">
               {orders.map((o) => (
                 <tr key={o.id}>
-                  <td className="p-3 font-medium">{o.number}<div className="text-xs font-normal text-foreground-muted">{new Date(o.createdAt).toLocaleDateString()} · {t("purchasing.itemsCount", { count: o._count.items })}</div></td>
+                  <td className="p-3 font-medium">{o.number}<div className="text-xs font-normal text-foreground-muted">{new Date(o.createdAt).toLocaleDateString(localeOf(language))} · {t("purchasing.itemsCount", { count: o._count.items })}</div></td>
                   <td className="p-3">{o.supplier.name}</td>
                   <td className="p-3"><Badge tone={tone[o.status]}>{purchaseOrderStatusLabel(t, o.status)}</Badge></td>
                   <td className="tabular p-3 text-right">{formatMoney(o.totalCost, sym)}</td>

@@ -4,7 +4,8 @@ import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContaine
 import type { TooltipContentProps } from "recharts";
 import type { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import { Card } from "@/components/ui/Card";
-import { useTranslation } from "@/components/I18nProvider";
+import { useTranslation } from "@/components/I18nProvider";
+import { localeOf } from "@/lib/i18n";
 import { paymentMethodLabel } from "@/lib/enumLabels";
 import { useSalesAnalytics } from "@/hooks/useInvoices";
 import { formatMoney } from "@/lib/format";
@@ -21,13 +22,13 @@ function RevenueTooltip({
   label,
   money,
 }: TooltipContentProps<ValueType, NameType> & { money: (n: number) => string }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   if (!active || !payload?.length) return null;
   const point = payload[0].payload as { date: string; revenue: number; count: number };
   return (
     <div className="glass-panel rounded-xl bg-surface-elevated px-3.5 py-2.5 text-xs shadow-2xl">
       <p className="mb-1.5 font-medium text-foreground">
-        {new Date(String(label)).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
+        {new Date(String(label)).toLocaleDateString(localeOf(language), { weekday: "short", day: "numeric", month: "short" })}
       </p>
       <div className="flex items-center justify-between gap-6">
         <span className="text-foreground-muted">{t("salesCharts.totalSales")}</span>
@@ -42,7 +43,7 @@ function RevenueTooltip({
 }
 
 export function SalesCharts({ sym }: { sym: string }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { data, isLoading } = useSalesAnalytics();
   const money = (n: number) => formatMoney(n, sym);
 
@@ -72,7 +73,7 @@ export function SalesCharts({ sym }: { sym: string }) {
               <CartesianGrid vertical={false} stroke="var(--color-border-subtle)" />
               <XAxis
                 dataKey="date"
-                tickFormatter={(d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                tickFormatter={(d: string) => new Date(d).toLocaleDateString(localeOf(language), { day: "numeric", month: "short" })}
                 tick={{ fontSize: 11, fill: "var(--color-foreground-muted)" }}
                 axisLine={{ stroke: "var(--color-border-subtle)" }}
                 tickLine={false}

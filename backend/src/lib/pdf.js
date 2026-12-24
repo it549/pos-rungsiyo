@@ -41,7 +41,7 @@ function renderReceipt({ shop, invoice }, height) {
     doc.on('end', () => resolve({ pdf: Buffer.concat(chunks), endY }));
     doc.on('error', reject);
 
-    const sym = shop.currencySymbol || 'Rs.';
+    const sym = shop.currencySymbol || '฿';
     const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
 
     doc.font(FONT_BOLD).fontSize(13).text(shop.shopName, { align: 'center' });

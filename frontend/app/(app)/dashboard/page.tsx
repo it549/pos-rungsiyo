@@ -13,7 +13,8 @@ import { useShopSettings } from "@/hooks/useShopSettings";
 import { useMe } from "@/hooks/useAuth";
 import { can } from "@/lib/perm";
 import { formatMoney, currencySymbolOf } from "@/lib/format";
-import { useTranslation } from "@/components/I18nProvider";
+import { useTranslation } from "@/components/I18nProvider";
+import { localeOf } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
 
 const SalesCharts = dynamic(() => import("@/components/SalesCharts").then((m) => m.SalesCharts), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-2xl bg-surface-muted" /> });
@@ -21,8 +22,8 @@ const SalesCharts = dynamic(() => import("@/components/SalesCharts").then((m) =>
 const pct = (cur?: number, prev?: number) => (cur == null || prev == null || prev === 0 ? null : Math.round(((cur - prev) / prev) * 1000) / 10);
 
 export default function DashboardPage() {
-  const { t } = useTranslation();
-  const locale = "en-US";
+  const { t, language } = useTranslation();
+  const locale = localeOf(language);
   const { data: me } = useMe();
   const { data: shop } = useShopSettings();
   const { data: lowStock } = useLowStock();

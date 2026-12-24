@@ -10,7 +10,8 @@ import { useCreateReturn, useReturnsForInvoice } from "@/hooks/useReturns";
 import { useShopSettings } from "@/hooks/useShopSettings";
 import { usePasswordConfirm } from "@/components/PasswordConfirm";
 import { useToast } from "@/components/Toast";
-import { useTranslation } from "@/components/I18nProvider";
+import { useTranslation } from "@/components/I18nProvider";
+import { localeOf } from "@/lib/i18n";
 import { paymentMethodLabel } from "@/lib/enumLabels";
 import { formatMoney, currencySymbolOf } from "@/lib/format";
 import { ApiError } from "@/lib/api";
@@ -21,7 +22,7 @@ export default function SalesPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const { data: invoices, isLoading } = useInvoices(search);
   const { data: shop } = useShopSettings();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const sym = currencySymbolOf(shop);
 
   return (
@@ -68,7 +69,7 @@ export default function SalesPage() {
                     className="cursor-pointer hover:bg-surface-muted"
                   >
                     <td className="py-2.5 pr-4 font-medium text-brand">{inv.invoiceNumber}</td>
-                    <td className="py-2.5 pr-4 text-foreground/70">{new Date(inv.createdAt).toLocaleString()}</td>
+                    <td className="py-2.5 pr-4 text-foreground/70">{new Date(inv.createdAt).toLocaleString(localeOf(language))}</td>
                     <td className="py-2.5 pr-4 text-foreground/70">{inv.customerName}</td>
                     <td className="py-2.5 pr-4 text-foreground/70">{paymentMethodLabel(t, inv.paymentMethod)}</td>
                     <td className="py-2.5 text-right font-medium text-foreground">{formatMoney(inv.totalAmount, sym)}</td>
@@ -91,7 +92,7 @@ function InvoiceDrawer({ id, sym, onClose }: { id: number; sym: string; onClose:
   const createReturn = useCreateReturn();
   const { withPasswordConfirm } = usePasswordConfirm();
   const { show } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const money = (n: number) => formatMoney(n, sym);
 
   const [returnQty, setReturnQty] = useState<Record<number, number>>({});
@@ -165,7 +166,7 @@ function InvoiceDrawer({ id, sym, onClose }: { id: number; sym: string; onClose:
         ) : (
           <div className="flex flex-col gap-4 text-sm">
             <div className="text-foreground/60">
-              <p>{new Date(invoice.createdAt).toLocaleString()}</p>
+              <p>{new Date(invoice.createdAt).toLocaleString(localeOf(language))}</p>
               <p>{invoice.customerName}{invoice.customerPhone ? ` · ${invoice.customerPhone}` : ""}</p>
             </div>
 
@@ -284,7 +285,7 @@ function InvoiceDrawer({ id, sym, onClose }: { id: number; sym: string; onClose:
                   {returns.map((r) => (
                     <div key={r.id} className="flex items-center justify-between text-xs text-foreground/60">
                       <span>
-                        {new Date(r.createdAt).toLocaleDateString()} · {t("sales.itemsSuffix", { count: r.items.reduce((s, i) => s + i.quantity, 0) })} ·{" "}
+                        {new Date(r.createdAt).toLocaleDateString(localeOf(language))} · {t("sales.itemsSuffix", { count: r.items.reduce((s, i) => s + i.quantity, 0) })} ·{" "}
                         {paymentMethodLabel(t, r.refundMethod)}
                       </span>
                       <span>{money(r.totalRefund)}</span>

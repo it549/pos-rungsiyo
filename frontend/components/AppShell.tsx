@@ -27,6 +27,7 @@ import {
   UserCog,
   Network,
   MoreHorizontal,
+  History,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { api } from "@/lib/api";
@@ -60,6 +61,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/warranty", labelKey: "nav.warranty", icon: ShieldCheck, serialOnly: true },
   { href: "/reports", labelKey: "nav.reports", icon: BarChart3, perm: "reports" },
   { href: "/team", labelKey: "nav.team", icon: UserCog, adminOnly: true },
+  { href: "/audit", labelKey: "nav.audit", icon: History, adminOnly: true },
   { href: "/settings", labelKey: "nav.settings", icon: Settings, adminOnly: true },
 ];
 

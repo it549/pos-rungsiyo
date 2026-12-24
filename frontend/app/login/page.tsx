@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { COMPANY_NAME } from "@/lib/brand";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -44,10 +45,15 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-1 flex-col items-center justify-center gap-6 bg-background px-4 py-10">
+    <main className="grid min-h-screen flex-1 bg-background lg:grid-cols-2">
+      <section className="tile-dark hidden flex-col justify-center gap-4 px-14 lg:flex">
+        <p className="accent-rule text-3xl font-semibold leading-snug">{COMPANY_NAME}</p>
+        <p className="max-w-md text-white/75">{t("login.tagline")}</p>
+      </section>
+      <div className="flex flex-col items-center justify-center gap-6 px-4 py-10">
       <Card className="w-full max-w-sm p-8">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <Image src="/logo.png" alt="Rungsiyo POS" width={64} height={64} className="h-16 w-16 rounded-full" priority />
+          <Image src="/logo-full.png" alt="" width={480} height={119} className="h-auto w-full max-w-[17rem]" priority />
           <h1 className="text-xl font-semibold text-foreground">{t("login.title")}</h1>
         </div>
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
@@ -76,6 +82,7 @@ export default function LoginPage() {
         </form>
       </Card>
       <BrandFooter />
+      </div>
     </main>
   );
 }

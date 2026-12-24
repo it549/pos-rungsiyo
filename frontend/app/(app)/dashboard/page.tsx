@@ -112,7 +112,7 @@ export default function DashboardPage() {
 
 function Kpi({ i, span, icon: Icon, label, value, sub, accent, tone }: { i: number; span: string; icon: React.ElementType; label: string; value: string; sub?: React.ReactNode; accent?: boolean; tone?: "warn" | "bad" }) {
   return (
-    <div className={`rise ${span} rounded-2xl border p-5 ${accent ? "border-transparent bg-[var(--green-900)] text-white" : "card-surface"}`} style={{ "--i": i } as React.CSSProperties}>
+    <div className={`rise ${span} rounded-2xl border p-5 ${accent ? "border-transparent bg-[var(--navy-900)] text-white" : "card-surface"}`} style={{ "--i": i } as React.CSSProperties}>
       <div className="flex items-center gap-2">
         <Icon className={`h-4 w-4 ${accent ? "text-white/80" : tone === "bad" ? "text-danger" : tone === "warn" ? "text-warning" : "text-brand"}`} aria-hidden="true" />
         <p className={`text-xs font-medium ${accent ? "text-white/75" : "text-foreground-muted"}`}>{label}</p>

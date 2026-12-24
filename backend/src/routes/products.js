@@ -185,8 +185,8 @@ router.post('/import', requirePerm('inventory'), express.raw({ type: () => true,
     const dryRun = ['1', 'true'].includes(String(req.query.dry_run));
     const report = await importProducts(req.body, format, { dryRun });
     if (!dryRun) {
-      const { results: _rows, ...summary } = report;
-      await audit(prisma, req, 'PRODUCTS_IMPORTED', 'Product', 'bulk', { after: summary });
+      const { total, committed, errors, duplicates } = report;
+      await audit(prisma, req, 'PRODUCTS_IMPORTED', 'Product', 'bulk', { after: { total, committed, errors, duplicates } });
     }
     res.json(report);
   } catch (err) {

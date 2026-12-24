@@ -65,6 +65,24 @@ test('audit log records who did what', async (t) => {
     assert.equal(row.after.shopName, 'Shop 2');
   });
 
+  await t.test('only an admin can read it, filtered and paged', async () => {
+    const all = await api.get('/api/audit?limit=2');
+    assert.equal(all.status, 200);
+    assert.equal(all.data.length, 2);
+    assert.ok(Number(all.headers.get('x-total-count')) > 2);
+
+    const failed = await api.get('/api/audit?action=LOGIN_FAILED&actor=BOSS');
+    assert.deepEqual(failed.data.map((r) => r.action), ['LOGIN_FAILED']);
+    assert.equal((await api.get('/api/audit?to=2000-01-01')).data.length, 0);
+    assert.equal((await api.get('/api/audit?action=PRICE_CHANGED')).data[0].entityName, 'Item 2');
+    assert.equal((await api.get('/api/audit?from=yesterday')).status, 400);
+
+    const cashier = client(srv.base);
+    assert.equal((await cashier.post('/api/auth/login', { email: 'c@example.test', password: PASSWORD })).status, 200);
+    assert.equal((await cashier.get('/api/audit')).status, 403);
+    assert.equal((await client(srv.base).get('/api/audit')).status, 401);
+  });
+
   await t.test('no password or hash is ever stored', async () => {
     const all = JSON.stringify((await db.query('SELECT actor_name, before, after, reason FROM audit_logs')).rows);
     assert.ok(!all.includes(PASSWORD) && !all.includes('wrong-password') && !all.includes('$2'), all);

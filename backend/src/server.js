@@ -18,6 +18,7 @@ const shiftRoutes = require('./routes/shifts');
 const reportRoutes = require('./routes/reports');
 const displayRoutes = require('./routes/display');
 const purchasingRoutes = require('./routes/purchasing');
+const auditRoutes = require('./routes/audit');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -72,6 +73,7 @@ app.use('/api/signatures', signatureRoutes);
 app.use('/api/shifts', shiftRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/purchasing', purchasingRoutes);
+app.use('/api/audit', auditRoutes);
 app.use('/api/display', displayRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));

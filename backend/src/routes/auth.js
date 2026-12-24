@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
+const { audit, changes } = require('../lib/audit');
 const {
   issueToken,
   setSessionCookie,
@@ -88,6 +89,9 @@ router.post('/register', async (req, res) => {
   res.status(201).json(publicUser(user));
 });
 
+// What an audit row keeps about an account; never the password hash.
+const auditUser = ({ name, email, role, active, permissions, maxDiscountPercent }) => ({ name, email, role, active, permissions, maxDiscountPercent });
+
 router.post('/login', loginAccountLimiter, loginLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -101,7 +105,10 @@ router.post('/login', loginAccountLimiter, loginLimiter, async (req, res) => {
   // not the account exists, and never reveal which of the two was wrong.
   const hash = user?.password || '$2a$12$0000000000000000000000000000000000000000000000000000';
   const ok = await bcrypt.compare(password, hash);
-  if (!user || !user.active || !ok) return res.status(401).json(genericError);
+  if (!user || !user.active || !ok) {
+    await audit(prisma, req, 'LOGIN_FAILED', 'User', user?.id ?? 'unknown', { actorName: email.slice(0, 200) });
+    return res.status(401).json(genericError);
+  }
 
   const token = issueToken(user);
   setSessionCookie(res, token);
@@ -135,6 +142,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
   const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
   // Every other session for this account ends; this one continues on a fresh token.
   const user = await prisma.user.update({ where: { id: req.user.id }, data: { password: passwordHash, tokenVersion: { increment: 1 } } });
+  await audit(prisma, req, 'PASSWORD_CHANGED', 'User', user.id);
   setSessionCookie(res, issueToken(user));
   res.status(204).end();
 });
@@ -163,8 +171,12 @@ router.post('/users', requireAuth, requireAdmin, requirePasswordConfirm, async (
   if (exists) return res.status(409).json({ error: 'A user with that email already exists' });
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-  const user = await prisma.user.create({
-    data: { ...parsed.data, permissions: parsed.data.permissions.join(','), password: passwordHash },
+  const user = await prisma.$transaction(async (tx) => {
+    const created = await tx.user.create({
+      data: { ...parsed.data, permissions: parsed.data.permissions.join(','), password: passwordHash },
+    });
+    await audit(tx, req, 'USER_CREATED', 'User', created.id, { after: auditUser(created) });
+    return created;
   });
   res.status(201).json(publicUser(user));
 });
@@ -207,7 +219,14 @@ router.put('/users/:id', requireAuth, requireAdmin, requirePasswordConfirm, asyn
   // does not bring old cookies back to life.
   if (data.active === false) data.tokenVersion = { increment: 1 };
 
-  const updated = await prisma.user.update({ where: { id }, data });
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.user.update({ where: { id }, data });
+    const diff = changes(target, row, ['name', 'role', 'active', 'permissions', 'maxDiscountPercent']);
+    if (diff || parsed.data.password) {
+      await audit(tx, req, 'USER_UPDATED', 'User', id, { ...diff, reason: parsed.data.password ? 'password reset' : null });
+    }
+    return row;
+  });
   res.json(publicUser(updated));
 });
 

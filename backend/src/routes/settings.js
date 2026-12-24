@@ -1,6 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
+const { audit, changes } = require('../lib/audit');
 const { requireAuth, requireAdmin, requirePasswordConfirm, readSession } = require('../middleware/auth');
 const { CURRENCIES, symbolFor } = require('../lib/currency');
 const { saveSignature } = require('../lib/signatures');
@@ -120,7 +121,12 @@ router.put('/', requireAuth, requireAdmin, requirePasswordConfirm, async (req, r
   const data = { ...parsed.data };
   if (data.currencyCode) data.currencySymbol = symbolFor(data.currencyCode);
 
-  const updated = await prisma.shopSettings.update({ where: { id: existing.id }, data });
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.shopSettings.update({ where: { id: existing.id }, data });
+    const diff = changes(existing, row, Object.keys(data));
+    if (diff) await audit(tx, req, 'SETTINGS_CHANGED', 'ShopSettings', row.id, diff);
+    return row;
+  });
   res.json(clientView(updated, true));
 });
 
@@ -132,6 +138,7 @@ router.put('/signature', requireAuth, requireAdmin, requirePasswordConfirm, asyn
   try {
     const file = saveSignature(req.body?.image);
     const updated = await prisma.shopSettings.update({ where: { id: existing.id }, data: { signatureFile: file } });
+    await audit(prisma, req, 'SETTINGS_CHANGED', 'ShopSettings', existing.id, { reason: 'signature uploaded' });
     res.json({ signatureFile: updated.signatureFile });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
@@ -142,6 +149,7 @@ router.delete('/signature', requireAuth, requireAdmin, requirePasswordConfirm, a
   const existing = await getSettings();
   if (!existing) return res.status(404).json({ error: 'No shop settings' });
   await prisma.shopSettings.update({ where: { id: existing.id }, data: { signatureFile: null } });
+  await audit(prisma, req, 'SETTINGS_CHANGED', 'ShopSettings', existing.id, { reason: 'signature removed' });
   res.status(204).end();
 });
 

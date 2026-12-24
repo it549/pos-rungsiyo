@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const prisma = require('./prisma');
+const { audit } = require('./audit');
 const { computeSale, round2 } = require('./pricing');
 const { validateSerial, normalizeSerial, addMonths } = require('./serials');
 const { qtySchema } = require('./qty');
@@ -256,7 +257,7 @@ async function recordSerialMovements(tx, { serialPlan, returnSerials, lines, cre
 }
 
 // Persists the returns taken on this bill (audit trail + fiscal record).
-async function persistReturns(tx, { returnRecords, refundValue, refundMode, invoiceNumber, settings }) {
+async function persistReturns(tx, { returnRecords, refundValue, refundMode, invoiceNumber, ctx }) {
   for (const rr of returnRecords) {
     const createdReturn = await tx.return.create({
       data: {
@@ -268,6 +269,9 @@ async function persistReturns(tx, { returnRecords, refundValue, refundMode, invo
         items: { create: rr.lines },
       },
       include: { items: true },
+    });
+    await audit(tx, ctx, 'RETURN_PROCESSED', 'Return', createdReturn.id, {
+      after: { invoiceId: rr.invoiceId, billNumber: invoiceNumber, totalRefund: rr.groupRefund, refundMethod: createdReturn.refundMethod },
     });
   }
 }
@@ -413,7 +417,11 @@ async function performCheckoutOnce(body, ctx = {}) {
         });
       }
 
-      await persistReturns(tx, { returnRecords, refundValue, refundMode, invoiceNumber, settings });
+      await persistReturns(tx, { returnRecords, refundValue, refundMode, invoiceNumber, ctx });
+      if (computed.discountAmount > 0) {
+        const { subtotal, discountType, discountValue, discountAmount } = computed;
+        await audit(tx, ctx, 'DISCOUNT_APPLIED', 'Invoice', created.id, { after: { invoiceNumber, subtotal, discountType, discountValue, discountAmount } });
+      }
       await moveStock(tx, { sold: body.items, restock });
 
       if (customer) {

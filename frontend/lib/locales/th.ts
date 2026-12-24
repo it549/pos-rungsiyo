@@ -101,6 +101,7 @@ export const th: Record<TranslationKey, string> = {
   "shell.lowStockAlerts": "สินค้าใกล้หมด {count} รายการ",
   "shell.primaryNav": "เมนูหลัก",
 
+  "login.tagline": "จำหน่ายอุปกรณ์เซฟตี้ อุปกรณ์ไฟฟ้า อุปกรณ์ดับเพลิง และผลิตภัณฑ์อุตสาหกรรม",
   "login.title": "เข้าสู่ระบบ Rungsiyo POS",
   "login.email": "อีเมล",
   "login.password": "รหัสผ่าน",

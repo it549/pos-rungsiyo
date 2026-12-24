@@ -4,7 +4,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-[1.65rem] font-semibold leading-tight tracking-[-0.025em] text-foreground">{title}</h1>
+        <h1 className="accent-rule text-[1.65rem] font-semibold leading-tight text-foreground">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-foreground-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -48,7 +48,7 @@ export function StatCard({
   accent?: boolean;
 }) {
   return (
-    <div className={clsx("rise rounded-2xl border p-5", accent ? "border-transparent bg-[var(--green-900)] text-white" : "card-surface")} style={{ "--i": index } as React.CSSProperties}>
+    <div className={clsx("rise rounded-2xl border p-5", accent ? "border-transparent bg-[var(--navy-900)] text-white" : "card-surface")} style={{ "--i": index } as React.CSSProperties}>
       <p className={clsx("text-xs font-medium", accent ? "text-white/70" : "text-foreground-muted")}>{label}</p>
       <p className="num-xl mt-2">{value}</p>
       {sub && <div className={clsx("mt-2 text-xs", accent ? "text-white/70" : "text-foreground-muted")}>{sub}</div>}

@@ -1,81 +1,79 @@
 @import "tailwindcss";
 
 /*
- * Premium productivity theme: a calm light canvas with forest-green accents
- * (default), plus an evergreen dark variant. Neutrals swap per [data-theme]
- * on <html> (set before first paint by the inline script in app/layout.tsx,
- * see lib/theme.ts). Tokens drive every component, so restyling here
- * restyles the whole app. Contrast is checked for AA: muted text on white
- * is ~5:1, white on --brand is ~6:1.
+ * Rungsiyo theme, taken from rungsiyo.com: company navy (#003f65), logo blue
+ * (#0487d9, darkened to #0069ad where white text sits on it) and the yellow
+ * rule (#ffd93c). Neutrals swap per [data-theme] on <html> (set before first
+ * paint by the inline script in app/layout.tsx, see lib/theme.ts). Tokens
+ * drive every component, so restyling here restyles the whole app. Contrast is
+ * checked for AA: muted text on white is ~5.8:1, white on --brand is ~5.8:1.
  */
 [data-theme="light"] {
   color-scheme: light;
 
-  --background: #f7f9f6;
+  --background: #f4f7fb;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-muted: #f1f5f0;
+  --surface-muted: #edf3f8;
   --surface-glass: rgba(255, 255, 255, 0.82);
 
-  --border: #e4ebe4;
-  --border-subtle: #edf2ed;
+  --border: #dfe8f0;
+  --border-subtle: #eaf0f6;
 
-  --foreground: #17251d;
-  --foreground-muted: #5b6a60;
+  --foreground: #0f2537;
+  --foreground-muted: #52687a;
 
   --danger: #c13c3c;
   --danger-soft: rgba(193, 60, 60, 0.1);
   --success: #176c45;
   --success-soft: #e8f3ea;
-  --warning: #9a5b0d;
-  --warning-soft: rgba(216, 154, 67, 0.16);
+  --warning: #8f5a00;
+  --warning-soft: rgba(255, 217, 60, 0.24);
 
-  --brand: #176c45;
+  --brand: #0069ad;
   --brand-foreground: #ffffff;
-  --brand-soft: #e8f3ea;
-  --brand-glow: rgba(23, 108, 69, 0.3);
+  --brand-soft: #e3f2fc;
+  --brand-glow: rgba(4, 135, 217, 0.32);
 
-  --shadow-card: 0 2px 8px rgb(14 45 27 / 4%), 0 14px 36px rgb(14 45 27 / 4%);
-  --shadow-float: 0 18px 56px rgb(11 38 24 / 16%);
+  --shadow-card: 0 1px 2px rgb(0 43 70 / 5%), 0 12px 32px rgb(0 43 70 / 6%);
+  --shadow-float: 0 18px 56px rgb(0 33 54 / 18%);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --background: #0b1410;
-  --surface: #101c16;
-  --surface-elevated: #14231b;
-  --surface-muted: #16251d;
-  --surface-glass: rgba(16, 28, 22, 0.8);
+  --background: #07131d;
+  --surface: #0d1e2b;
+  --surface-elevated: #112636;
+  --surface-muted: #132938;
+  --surface-glass: rgba(13, 30, 43, 0.8);
 
   --border: #ffffff14;
   --border-subtle: #ffffff0a;
 
-  --foreground: #e6efe9;
-  --foreground-muted: rgba(230, 239, 233, 0.62);
+  --foreground: #e6eef5;
+  --foreground-muted: rgba(230, 238, 245, 0.64);
 
   --danger: #f08080;
   --danger-soft: rgba(240, 128, 128, 0.14);
   --success: #5cc592;
   --success-soft: rgba(92, 197, 146, 0.14);
-  --warning: #e8b45a;
-  --warning-soft: rgba(232, 180, 90, 0.14);
+  --warning: #f2ca4c;
+  --warning-soft: rgba(242, 202, 76, 0.14);
 
-  --brand: #4fb583;
-  --brand-foreground: #062014;
-  --brand-soft: rgba(79, 181, 131, 0.14);
-  --brand-glow: rgba(79, 181, 131, 0.4);
+  --brand: #38b0ea;
+  --brand-foreground: #04192a;
+  --brand-soft: rgba(56, 176, 234, 0.15);
+  --brand-glow: rgba(56, 176, 234, 0.4);
 
   --shadow-card: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 10px 30px rgb(0 0 0 / 25%);
   --shadow-float: 0 18px 56px rgb(0 0 0 / 55%);
 }
 
 :root {
-  --green-950: #082c1d;
-  --green-900: #0d3b28;
-  --green-700: #176c45;
-  --green-500: #3d9a69;
-  --mint: #bfe8ce;
+  --navy-950: #002338;
+  --navy-900: #003f65;
+  --accent: #ffd93c;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
@@ -105,7 +103,7 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
 
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-thai);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -209,12 +207,38 @@ svg.lucide {
 .card-lift:hover { transform: translateY(-2px); border-color: var(--brand-glow); }
 .press:active { transform: scale(0.98); }
 
-/* The one heavy tile: deep green with a barely-there diagonal motif. */
+/* The one heavy tile: company navy with a barely-there diagonal motif. */
 .tile-dark {
   background:
     repeating-linear-gradient(135deg, rgb(255 255 255 / 3.5%) 0 2px, transparent 2px 12px),
-    linear-gradient(160deg, var(--green-900), var(--green-950));
-  color: #eaf6ee;
+    linear-gradient(160deg, var(--navy-900), var(--navy-950));
+  color: #eaf4fb;
+}
+
+/* The navy side menu. It redefines the tokens, so everything inside it follows. */
+.brand-panel {
+  --surface-muted: rgb(255 255 255 / 9%);
+  --border: rgb(255 255 255 / 14%);
+  --border-subtle: rgb(255 255 255 / 10%);
+  --foreground: #ffffff;
+  --foreground-muted: rgb(255 255 255 / 74%);
+  --brand: #ffffff;
+  --brand-foreground: var(--navy-900);
+  --success: #6ee7a8;
+  --warning: var(--accent);
+  background: linear-gradient(180deg, var(--navy-900), var(--navy-950));
+  color: var(--foreground);
+}
+
+/* The short yellow rule the company website puts under its headings. */
+.accent-rule::after {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 4px;
+  margin-top: 0.4rem;
+  border-radius: 9999px;
+  background: var(--accent);
 }
 
 .tabular { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }

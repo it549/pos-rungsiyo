@@ -99,6 +99,7 @@ export const en = {
   "shell.lowStockAlerts": "{count} low-stock alerts",
   "shell.primaryNav": "Primary",
 
+  "login.tagline": "Safety, electrical and fire-fighting equipment and industrial products.",
   "login.title": "Sign in to Rungsiyo POS",
   "login.email": "Email",
   "login.password": "Password",

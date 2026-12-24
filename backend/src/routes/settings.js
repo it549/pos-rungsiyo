@@ -47,7 +47,7 @@ const fields = {
 // POST (onboarding, create-once): every field required or defaulted.
 const createSchema = z.object({
   ...fields,
-  currencyCode: fields.currencyCode.default('INR'),
+  currencyCode: fields.currencyCode.default('THB'),
   gstEnabled: fields.gstEnabled.default(false),
   defaultTaxRate: fields.defaultTaxRate.default(0),
   receiptFooter: fields.receiptFooter.default('Thank You! Visit Again.'),

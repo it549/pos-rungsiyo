@@ -2,14 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { DISPLAY_CHANNEL, type DisplayState } from "@/lib/display";
-import { useTranslation } from "@/components/I18nProvider";
+import { useTranslation } from "@/components/I18nProvider";
+import { localeOf } from "@/lib/i18n";
 
 // Second-screen display for the customer. Mirrors the cashier's cart via
 // BroadcastChannel (same browser, same machine) — open it from POS Checkout
 // and drag the window to the customer-facing monitor.
 export default function CustomerDisplay() {
   const [s, setS] = useState<DisplayState | null>(null);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   const [link, setLink] = useState<"local" | "connecting" | "live" | "offline" | "invalid">("local");
 
@@ -63,7 +64,7 @@ export default function CustomerDisplay() {
         <h1 className="text-2xl font-semibold tracking-tight">{s?.shopName || t("display.welcome")}</h1>
         <p className="text-sm text-white/60">
           {link === "offline" && <span className="mr-3 text-amber-300">{t("display.reconnecting")}</span>}
-          {new Date().toLocaleDateString()}
+          {new Date().toLocaleDateString(localeOf(language))}
         </p>
       </header>
 

@@ -4,14 +4,15 @@
 // the Reports page is opened. Lines draw once on first entry; the underlying
 // numbers are always available in the tables beside them.
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useTranslation } from "@/components/I18nProvider";
+import { useTranslation } from "@/components/I18nProvider";
+import { localeOf } from "@/lib/i18n";
 import type { Overview } from "@/hooks/useReports";
 
 const COLORS = ["#176c45", "#3d9a69", "#bfe8ce", "#d89a43", "#7aa88f", "#0d3b28", "#a8c9b4"];
 
 export function RevenueArea({ data, sym }: { data: Overview["daily"]; sym: string }) {
-  const { t } = useTranslation();
-  const rows = data.map((d) => ({ ...d, label: new Date(d.date).toLocaleDateString(undefined, { day: "numeric", month: "short" }) }));
+  const { t, language } = useTranslation();
+  const rows = data.map((d) => ({ ...d, label: new Date(d.date).toLocaleDateString(localeOf(language), { day: "numeric", month: "short" }) }));
   return (
     <div className="h-64 w-full" role="img" aria-label={t("reportsCharts.dailyRevenueAria", { count: rows.length })}>
       <ResponsiveContainer>

@@ -37,9 +37,11 @@ import { useSyncStatus } from "@/hooks/useSyncStatus";
 import { APP_NAME } from "@/lib/brand";
 import { BrandFooter } from "@/components/BrandFooter";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { can, isAdmin } from "@/lib/perm";
-import { useTranslation } from "@/components/I18nProvider";
+import { useTranslation } from "@/components/I18nProvider";
+import { localeOf } from "@/lib/i18n";
 import { roleLabel } from "@/lib/enumLabels";
 import type { TranslationKey } from "@/lib/i18n";
 import type { Permission } from "@/lib/types";
@@ -72,7 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   async function handleLogout() {
     await api.post("/auth/logout");
@@ -125,6 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Search className="h-5 w-5" aria-hidden="true" />
           </button>
+          <LanguageToggle />
           <ThemeToggle />
           <button
             type="button"
@@ -232,7 +235,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="ml-auto flex items-center gap-2">
             <span className="tabular hidden items-center gap-1.5 rounded-lg border border-border-subtle px-3 py-1.5 text-xs font-medium text-foreground-muted xl:flex">
               <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />
-              {new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
+              {new Date().toLocaleDateString(localeOf(language), { weekday: "short", day: "numeric", month: "short" })}
             </span>
 
             <Link
@@ -246,6 +249,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </Link>
 
+            <LanguageToggle />
             <ThemeToggle />
 
             <div className="relative" ref={userMenuRef}>

@@ -17,9 +17,9 @@ test("roles: admin everything, staff only what was granted", () => {
 test("money: symbol first, two decimals, bad numbers show as zero, default symbol when unset", () => {
   assert.equal(formatMoney(1234.5, "€"), "€ 1234.50");
   assert.equal(formatMoney(Number.NaN, "€"), "€ 0.00");
-  assert.equal(formatMoney(2), "Rs. 2.00");
-  assert.equal(currencySymbolOf(undefined), "Rs.");
-  assert.equal(currencySymbolOf({ currencySymbol: "" }), "Rs.");
+  assert.equal(formatMoney(2), "฿ 2.00");
+  assert.equal(currencySymbolOf(undefined), "฿");
+  assert.equal(currencySymbolOf({ currencySymbol: "" }), "฿");
   assert.equal(currencySymbolOf({ currencySymbol: "$" }), "$");
   assert.equal(round2(1.005 + 1e-9), 1.01);
 });

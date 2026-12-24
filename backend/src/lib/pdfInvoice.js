@@ -2,7 +2,8 @@
 // document: business + bill-to header, itemised table, tax breakup, payment
 // QR, serial/warranty table, terms and signature blocks.
 const PDFDocument = require('pdfkit');
-const { usePdfFonts, FONT, FONT_BOLD } = require('./pdfFonts');
+const { usePdfFonts, FONT, FONT_BOLD } = require('./pdfFonts');
+const { bahtText } = require('./bahtText');
 const { readSignature } = require('./signatures');
 
 const { formatMoney } = require('./format');
@@ -33,11 +34,15 @@ function amountInWords(amount) {
   return `${out} Only`;
 }
 
+// Thai baht is written out in Thai; other currencies keep the English wording.
+const words = (shop, sym, amount) =>
+  shop.currencyCode === 'THB' ? bahtText(amount) : `${sym === 'Rs.' ? 'Rupees' : shop.currencyCode} ${amountInWords(amount)}`;
+
 const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
 async function buildInvoicePdf({ shop, invoice }) {
-  const sym = shop.currencySymbol || 'Rs.';
-  // Core fonts have no ₹ glyph; the app's symbol for INR is already "Rs.".
+  const sym = shop.currencySymbol || '฿';
+  
   const money = (n) => formatMoney(sym, n);
 
   const shopSig = readSignature(shop.signatureFile);
@@ -169,7 +174,7 @@ async function buildInvoicePdf({ shop, invoice }) {
     // left column beside totals
     let ly = y;
     doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('AMOUNT IN WORDS', L, ly);
-    doc.font(FONT).fontSize(9).fillColor('#17251d').text(`${sym === 'Rs.' ? 'Rupees' : shop.currencyCode} ${amountInWords(payable)}`, L, ly + 11, { width: W * 0.5 });
+    doc.font(FONT).fontSize(9).fillColor('#17251d').text(`${words(shop, sym, payable)}`, L, ly + 11, { width: W * 0.5 });
     ly = doc.y + 8;
     y = Math.max(ty, ly) + 10;
 

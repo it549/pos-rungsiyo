@@ -14,7 +14,7 @@ import { lookupBarcode } from "@/lib/productLookup";
 import { StockAdjustModal } from "@/components/StockAdjustModal";
 import { BarcodeLabelModal } from "@/components/BarcodeLabelModal";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
-import { useDeleteProduct, useProducts } from "@/hooks/useProducts";
+import { PRODUCT_PAGE_SIZE, useDeleteProduct, useProductPage } from "@/hooks/useProducts";
 import { useShopSettings } from "@/hooks/useShopSettings";
 import { useToast } from "@/components/Toast";
 import { useTranslation } from "@/components/I18nProvider";
@@ -35,7 +35,12 @@ export default function InventoryPage() {
   const { data: me } = useMe();
   const canEdit = can(me, "inventory");
   const { data: shop } = useShopSettings();
-  const { data: products, isLoading } = useProducts(search);
+  const [page, setPage] = useState(0);
+  const { data, isLoading } = useProductPage(search, page);
+  const products = data?.items;
+  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PRODUCT_PAGE_SIZE));
+  // Deleting the last row of the last page would otherwise leave it empty.
+  if (data && page >= pages) setPage(pages - 1);
   const deleteProduct = useDeleteProduct();
   const { show } = useToast();
   const { t } = useTranslation();
@@ -118,7 +123,10 @@ export default function InventoryPage() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
+            }}
             placeholder={t("inventory.searchPlaceholder")}
             aria-label={t("inventory.searchAria")}
             className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-foreground/40"
@@ -259,6 +267,18 @@ export default function InventoryPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {data && data.total > PRODUCT_PAGE_SIZE && (
+          <nav aria-label={t("inventory.pages")} className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-foreground/60">
+            <span>
+              {t("inventory.pageRange", { from: page * PRODUCT_PAGE_SIZE + 1, to: Math.min((page + 1) * PRODUCT_PAGE_SIZE, data.total), total: data.total })}
+            </span>
+            <span className="flex items-center gap-2">
+              <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>{t("inventory.prevPage")}</Button>
+              <span className="tabular-nums">{page + 1} / {pages}</span>
+              <Button variant="secondary" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{t("inventory.nextPage")}</Button>
+            </span>
+          </nav>
         )}
       </Card>
 

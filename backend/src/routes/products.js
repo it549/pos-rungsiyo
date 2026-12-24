@@ -111,10 +111,13 @@ function normalizeDiscount(data) {
 // GET /api/products?q=search
 router.get('/', async (req, res) => {
   const q = (req.query.q || '').toString().trim();
-  const products = await prisma.product.findMany({
-    where: q
-      ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { barcode: { contains: q, mode: 'insensitive' } }, { category: { contains: q, mode: 'insensitive' } }] }
-      : undefined,
+  const where = q
+    ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { barcode: { contains: q, mode: 'insensitive' } }, { sku: { contains: q, mode: 'insensitive' } }, { category: { contains: q, mode: 'insensitive' } }] }
+    : undefined;
+  // The total lets a screen page through more rows than one response holds.
+  res.set('X-Total-Count', String(await prisma.product.count({ where })));
+  const products = await prisma.product.findMany({
+    where,
     orderBy: { name: 'asc' },
     take: Math.min(Number(req.query.limit) || 2000, 5000),
     skip: Math.max(Number(req.query.offset) || 0, 0),

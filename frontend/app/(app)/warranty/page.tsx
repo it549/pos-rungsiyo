@@ -8,16 +8,17 @@ import { Badge, PageHeader } from "@/components/ui/Bits";
 import { api, ApiError, describeApiError } from "@/lib/api";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
 import { useToast } from "@/components/Toast";
-import { useTranslation } from "@/components/I18nProvider";
+import { useTranslation } from "@/components/I18nProvider";
+import { localeOf } from "@/lib/i18n";
 import { warrantyEventLabel } from "@/lib/enumLabels";
 import type { WarrantyResult } from "@/lib/types";
 
-const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fmt = (d: string | null, locale: string) => (d ? new Date(d).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "—");
 // Scan (or type) an IMEI / serial number: who bought it, when, and whether it
 // is still under warranty. A scanner keystroke run works anywhere on the page.
 export default function WarrantyPage() {
   const { show } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [serial, setSerial] = useState("");
   const [claim, setClaim] = useState("");
   const [result, setResult] = useState<WarrantyResult | null>(null);
@@ -67,8 +68,8 @@ export default function WarrantyPage() {
           </div>
 
           <dl className="rise card-surface grid grid-cols-2 gap-4 p-5 text-sm sm:grid-cols-4" style={{ "--i": 1 } as React.CSSProperties}>
-            <div><dt className="text-foreground-muted">{t("warranty.soldOn")}</dt><dd className="font-medium">{fmt(w.soldAt)}</dd></div>
-            <div><dt className="text-foreground-muted">{t("warranty.ends")}</dt><dd className="font-medium">{fmt(w.warrantyEndsAt)}</dd></div>
+            <div><dt className="text-foreground-muted">{t("warranty.soldOn")}</dt><dd className="font-medium">{fmt(w.soldAt, localeOf(language))}</dd></div>
+            <div><dt className="text-foreground-muted">{t("warranty.ends")}</dt><dd className="font-medium">{fmt(w.warrantyEndsAt, localeOf(language))}</dd></div>
             <div><dt className="text-foreground-muted">{t("warranty.bill")}</dt><dd className="font-medium">{w.invoice?.invoiceNumber ?? "—"}</dd></div>
             <div><dt className="text-foreground-muted">{t("warranty.customer")}</dt><dd className="font-medium">{w.invoice?.customerName ?? "—"}{w.invoice?.customerPhone ? ` · ${w.invoice.customerPhone}` : ""}</dd></div>
           </dl>
@@ -84,7 +85,7 @@ export default function WarrantyPage() {
             <h2 className="mb-3 text-sm font-semibold">{t("warranty.history")}</h2>
             <ol className="space-y-2 border-l border-border pl-4">
               {w.history.map((h, i) => (
-                <li key={i} className="text-sm"><span className="font-medium">{warrantyEventLabel(t, h.type)}</span> <span className="text-foreground-muted">· {fmt(h.at)}{h.note ? ` · ${h.note}` : ""}</span></li>
+                <li key={i} className="text-sm"><span className="font-medium">{warrantyEventLabel(t, h.type)}</span> <span className="text-foreground-muted">· {fmt(h.at, localeOf(language))}{h.note ? ` · ${h.note}` : ""}</span></li>
               ))}
             </ol>
           </section>

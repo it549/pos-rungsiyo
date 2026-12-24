@@ -1,7 +1,7 @@
 // Formats a numeric amount with the shop's currency symbol. Kept trivial and
 // symbol-based (rather than Intl locale currency) so the shop's chosen symbol
-// always renders exactly as configured, including "Rs.".
-export const DEFAULT_CURRENCY_SYMBOL = "Rs.";
+// always renders exactly as configured, including "฿".
+export const DEFAULT_CURRENCY_SYMBOL = "฿";
 
 // The symbol every screen shows before the shop settings have loaded (or when
 // none is configured).

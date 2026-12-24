@@ -10,7 +10,7 @@ const { formatMoney, esc } = require('./format');
 // user pick any printer (thermal, laser, PDF virtual printer, whatever the
 // OS/CUPS has configured) instead of us talking to a USB device directly.
 function buildReceiptHtml({ shop, invoice }) {
-  const sym = shop.currencySymbol || 'Rs.';
+  const sym = shop.currencySymbol || '฿';
   const money = (n) => formatMoney(sym, n);
   const date = new Date(invoice.createdAt || Date.now());
   const dateStr = date.toLocaleString();

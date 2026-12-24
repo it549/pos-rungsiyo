@@ -1,6 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
+const { audit } = require('../lib/audit');
 const { requireAuth, requirePerm } = require('../middleware/auth');
 const { round2 } = require('../lib/pricing');
 
@@ -122,6 +123,11 @@ router.post('/:id/settle-due', requirePerm('customers'), async (req, res) => {
       // fully-settled due lands on exactly 0 and can never leave sub-paise
       // residue that keeps displaying as an uncleared balance.
       const newTotalDue = round2(existing.totalDue - amount);
+      await audit(tx, req, 'DUE_SETTLED', 'Customer', id, {
+        before: { totalDue: existing.totalDue },
+        after: { totalDue: newTotalDue, amount },
+        reason: parsed.data.note,
+      });
       return tx.customer.update({ where: { id }, data: { totalDue: newTotalDue } });
     });
     res.json(customer);

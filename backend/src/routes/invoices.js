@@ -30,7 +30,7 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    const { invoice } = await performCheckout(body, { cashierName: req.user.name, user: req.user });
+    const { invoice } = await performCheckout(body, { cashierName: req.user.name, user: req.user, ip: req.ip });
     res.status(201).json(invoiceFor(req.user, invoice));
   } catch (err) {
     const status = err.status || 500;

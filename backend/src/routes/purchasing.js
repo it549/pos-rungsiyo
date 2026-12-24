@@ -1,6 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
+const { audit } = require('../lib/audit');
 const { requireAuth, requirePerm } = require('../middleware/auth');
 const { round2 } = require('../lib/pricing');
 const { qtySchema, r3 } = require('../lib/qty');
@@ -161,6 +162,7 @@ router.post('/orders/:id/receive', wrap(async (req, res) => {
       await tx.product.update({ where: { id: it.productId }, data: { stock: { increment: line.quantity }, purchasePrice: it.unitCost } });
       await tx.purchaseOrderItem.update({ where: { id: it.id }, data: { receivedQty: r3(it.receivedQty + line.quantity) } });
     }
+    await audit(tx, req, 'STOCK_RECEIVED', 'PurchaseOrder', order.id, { after: { number: order.number, items: p.data.items } });
     const fresh = await tx.purchaseOrderItem.findMany({ where: { orderId: order.id } });
     const done = fresh.every((i) => i.receivedQty + 1e-9 >= i.quantity);
     return tx.purchaseOrder.update({ where: { id: order.id }, data: { status: done ? PURCHASE_ORDER_STATUS.RECEIVED : PURCHASE_ORDER_STATUS.SENT, receivedAt: done ? new Date() : null }, include: { items: true, supplier: true } });

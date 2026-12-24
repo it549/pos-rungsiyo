@@ -1,6 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
+const { audit, changes } = require('../lib/audit');
 const { requireAuth, requirePerm } = require('../middleware/auth');
 const { saveProductImage, fetchRemoteProductImage, readProductImage, NAME_RE: IMAGE_NAME_RE } = require('../lib/productImages');
 const { lookupProducts } = require('../lib/productLookup');
@@ -181,7 +182,12 @@ router.post('/import', requirePerm('inventory'), express.raw({ type: () => true,
   const format = req.query.format === 'xlsx' ? 'xlsx' : 'csv';
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: 'Send the file as the request body' });
   try {
-    const report = await importProducts(req.body, format, { dryRun: ['1', 'true'].includes(String(req.query.dry_run)) });
+    const dryRun = ['1', 'true'].includes(String(req.query.dry_run));
+    const report = await importProducts(req.body, format, { dryRun });
+    if (!dryRun) {
+      const { results: _rows, ...summary } = report;
+      await audit(prisma, req, 'PRODUCTS_IMPORTED', 'Product', 'bulk', { after: summary });
+    }
     res.json(report);
   } catch (err) {
     if (!err.status) console.error('bulk import failed', err);
@@ -239,7 +245,15 @@ router.put('/:id', requirePerm('inventory'), async (req, res) => {
     return res.status(err.status || 400).json({ error: err.message });
   }
   try {
-    const product = await prisma.product.update({ where: { id }, data });
+    const product = await prisma.$transaction(async (tx) => {
+      const before = await tx.product.findUnique({ where: { id } });
+      const row = await tx.product.update({ where: { id }, data });
+      const price = changes(before, row, ['purchasePrice', 'sellingPrice', 'discountType', 'discountValue']);
+      if (price) await audit(tx, req, 'PRICE_CHANGED', 'Product', id, price);
+      const stock = changes(before, row, ['stock']);
+      if (stock) await audit(tx, req, 'STOCK_ADJUSTED', 'Product', id, stock);
+      return row;
+    });
     res.json(product);
   } catch (err) {
     if (err.code === 'P2002') {
@@ -253,7 +267,10 @@ router.delete('/:id', requirePerm('inventory'), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid product id' });
   try {
-    await prisma.product.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      const { barcode, sku, name, stock, sellingPrice } = await tx.product.delete({ where: { id } });
+      await audit(tx, req, 'PRODUCT_DELETED', 'Product', id, { before: { barcode, sku, name, stock, sellingPrice } });
+    });
     res.status(204).end();
   } catch (err) {
     if (err.code === 'P2003') {

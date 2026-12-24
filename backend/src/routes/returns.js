@@ -1,6 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
+const { audit } = require('../lib/audit');
 const { requireAuth, requirePerm, requirePasswordConfirm } = require('../middleware/auth');
 const { round2 } = require('../lib/pricing');
 const { normalizeSerial } = require('../lib/serials');
@@ -128,6 +129,11 @@ router.post('/', requirePasswordConfirm, async (req, res) => {
           await tx.customer.update({ where: { id: invoice.customerId }, data: { totalDue: { decrement: adjust } } });
         }
       }
+
+      await audit(tx, req, 'RETURN_PROCESSED', 'Return', created.id, {
+        after: { invoiceId: invoice.id, billNumber: invoice.invoiceNumber, totalRefund, refundMethod: body.refundMethod },
+        reason: body.note,
+      });
 
       return { created };
     });

@@ -50,7 +50,7 @@ const createSchema = z.object({
   currencyCode: fields.currencyCode.default('THB'),
   gstEnabled: fields.gstEnabled.default(false),
   defaultTaxRate: fields.defaultTaxRate.default(0),
-  receiptFooter: fields.receiptFooter.default('Thank You! Visit Again.'),
+  receiptFooter: fields.receiptFooter.default('ขอบคุณที่ใช้บริการ'),
   showGst: fields.showGst.default(true),
   autoPrintReceipt: fields.autoPrintReceipt.default(false),
   usbPrinterWidth: fields.usbPrinterWidth.default(80),

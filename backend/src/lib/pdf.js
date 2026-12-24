@@ -6,6 +6,7 @@ const PDFDocument = require('pdfkit');
 const { usePdfFonts, FONT, FONT_BOLD } = require('./pdfFonts');
 const { readSignature } = require('./signatures');
 
+const doc_ = require('./docLabels');
 const { formatMoney } = require('./format');
 // A drawn horizontal rule spanning the content width. Earlier this used
 // repeated '-'/'=' characters via doc.text(), but at this page width that
@@ -51,15 +52,14 @@ function renderReceipt({ shop, invoice }, height) {
     if (addr) doc.text(addr, { align: 'center' });
     const cityState = [shop.city, shop.state].filter(Boolean).join(', ');
     if (cityState) doc.text(cityState, { align: 'center' });
-    if (shop.phone) doc.text(`Ph: ${shop.phone}`, { align: 'center' });
-    if (shop.gstEnabled && shop.gstNumber) doc.text(`Tax ID: ${shop.gstNumber}`, { align: 'center' });
+    if (shop.phone) doc.text(`โทร. ${shop.phone}`, { align: 'center' });
+    if (shop.gstEnabled && shop.gstNumber) doc.text(`เลขประจำตัวผู้เสียภาษี ${shop.gstNumber}`, { align: 'center' });
 
     doc.moveDown(0.5);
     rule(doc, { dashed: true });
-    const date = new Date(invoice.createdAt || Date.now());
-    doc.text(`${date.toLocaleString()}`);
-    doc.text(`Bill: #${invoice.invoiceNumber}`);
-    doc.text(`Cust: ${invoice.customerName || 'Walk-in Customer'}${invoice.customerPhone ? ` · ${invoice.customerPhone}` : ''}`);
+    doc.text(doc_.dateTime(invoice.createdAt || Date.now()));
+    doc.text(`เลขที่: ${invoice.invoiceNumber}`);
+    doc.text(`ลูกค้า: ${doc_.customerName(invoice.customerName)}${invoice.customerPhone ? ` · ${invoice.customerPhone}` : ''}`);
     rule(doc, { dashed: true });
 
     const colName = width * 0.28;
@@ -73,10 +73,10 @@ function renderReceipt({ shop, invoice }, height) {
     const GAP = 4;
     let y = doc.y;
     doc.font(FONT_BOLD).fontSize(7.5);
-    doc.text('Item', doc.page.margins.left, y, { width: colName });
-    doc.text('Qty', doc.page.margins.left + colName, y, { width: colQty - GAP, align: 'right' });
-    doc.text('Rate', doc.page.margins.left + colName + colQty, y, { width: colRate - GAP, align: 'right' });
-    doc.text('Amount', doc.page.margins.left + colName + colQty + colRate, y, { width: colAmt, align: 'right' });
+    doc.text('รายการ', doc.page.margins.left, y, { width: colName });
+    doc.text('จำนวน', doc.page.margins.left + colName, y, { width: colQty - GAP, align: 'right' });
+    doc.text('ราคา', doc.page.margins.left + colName + colQty, y, { width: colRate - GAP, align: 'right' });
+    doc.text('รวม', doc.page.margins.left + colName + colQty + colRate, y, { width: colAmt, align: 'right' });
     doc.moveDown(0.3);
     doc.font(FONT).fontSize(8);
     rule(doc, { dashed: true });
@@ -94,7 +94,7 @@ function renderReceipt({ shop, invoice }, height) {
       doc.text(formatMoney(sym, base), doc.page.margins.left + colName + colQty + colRate, y, { width: colAmt, align: 'right' });
       doc.y = y + Math.max(rowHeight, 11);
       if (shop.gstEnabled && shop.showGst && it.taxRate > 0) {
-        doc.fontSize(6.5).fillColor('#666').text(`  VAT @ ${it.taxRate}%`, doc.page.margins.left, doc.y);
+        doc.fontSize(6.5).fillColor('#666').text(`  VAT ${it.taxRate}%`, doc.page.margins.left, doc.y);
         doc.fontSize(8).fillColor('#000');
       }
       for (const s of it.serials || []) {
@@ -113,18 +113,18 @@ function renderReceipt({ shop, invoice }, height) {
       doc.font(FONT).fontSize(8);
     };
 
-    totalLine('Subtotal', formatMoney(sym, invoice.subtotal));
+    totalLine('รวมเป็นเงิน', formatMoney(sym, invoice.subtotal));
     if (invoice.discountAmount > 0) {
-      const label = invoice.discountType === 'percent' ? `Discount (${invoice.discountValue}%)` : 'Discount';
+      const label = invoice.discountType === 'percent' ? `ส่วนลด (${invoice.discountValue}%)` : 'ส่วนลด';
       totalLine(label, `- ${formatMoney(sym, invoice.discountAmount)}`);
     }
     if (shop.gstEnabled && invoice.taxAmount > 0) {
       // Prices are MRP — GST-inclusive by law — so this is a breakup of
       // tax already inside the total, not an addition to it.
-      totalLine('VAT (incl.)', formatMoney(sym, invoice.taxAmount));
+      totalLine('ภาษีมูลค่าเพิ่ม (รวมในราคา)', formatMoney(sym, invoice.taxAmount));
     }
-    if (invoice.returnValue > 0) totalLine('Returns', `- ${formatMoney(sym, invoice.returnValue)}`);
-    if (invoice.creditApplied > 0) totalLine('Store credit used', `- ${formatMoney(sym, invoice.creditApplied)}`);
+    if (invoice.returnValue > 0) totalLine('หักคืนสินค้า', `- ${formatMoney(sym, invoice.returnValue)}`);
+    if (invoice.creditApplied > 0) totalLine('ใช้เครดิตร้าน', `- ${formatMoney(sym, invoice.creditApplied)}`);
 
     const payable = Math.max(0, Math.round((invoice.totalAmount - invoice.returnValue - invoice.creditApplied) * 100) / 100);
     const hasRefund = invoice.refundValue > 0;
@@ -132,27 +132,27 @@ function renderReceipt({ shop, invoice }, height) {
     // an old due went before the final refund line, or the receipt reads as
     // "Returns -500 / REFUND 200" with 300 unaccounted for.
     if (hasRefund && invoice.previousDuePaid > 0) {
-      totalLine('Old Due Cleared', `- ${formatMoney(sym, invoice.previousDuePaid)}`);
+      totalLine('ชำระยอดค้างเดิม', `- ${formatMoney(sym, invoice.previousDuePaid)}`);
     }
     rule(doc);
     if (hasRefund) {
-      totalLine(`REFUND (${invoice.refundMode === 'CREDIT' ? 'store credit' : 'cash'})`, formatMoney(sym, invoice.refundValue), true);
+      totalLine(`คืนเงิน (${invoice.refundMode === 'CREDIT' ? 'เครดิตร้าน' : 'เงินสด'})`, formatMoney(sym, invoice.refundValue), true);
     } else {
-      const grandLabel = invoice.returnValue > 0 || invoice.creditApplied > 0 ? 'NET PAYABLE' : 'GRAND TOTAL';
+      const grandLabel = invoice.returnValue > 0 || invoice.creditApplied > 0 ? 'ยอดชำระสุทธิ' : 'ยอดรวมทั้งสิ้น';
       totalLine(grandLabel, formatMoney(sym, payable), true);
       rule(doc);
-      totalLine(`Paid (${invoice.paymentMethod})`, formatMoney(sym, invoice.amountPaid));
+      totalLine(`รับชำระ (${doc_.payment(invoice.paymentMethod)})`, formatMoney(sym, invoice.amountPaid));
       if (invoice.previousDuePaid > 0) {
-        totalLine('Old Due Cleared', formatMoney(sym, invoice.previousDuePaid));
-        totalLine('Total Collected', formatMoney(sym, invoice.amountPaid + invoice.previousDuePaid), true);
+        totalLine('ชำระยอดค้างเดิม', formatMoney(sym, invoice.previousDuePaid));
+        totalLine('รับเงินรวม', formatMoney(sym, invoice.amountPaid + invoice.previousDuePaid), true);
       }
-      if (invoice.changeDue > 0) totalLine('Change', formatMoney(sym, invoice.changeDue));
-      if (invoice.dueAmount > 0) totalLine('Balance Due', formatMoney(sym, invoice.dueAmount));
+      if (invoice.changeDue > 0) totalLine('เงินทอน', formatMoney(sym, invoice.changeDue));
+      if (invoice.dueAmount > 0) totalLine('ค้างชำระ', formatMoney(sym, invoice.dueAmount));
     }
 
     doc.moveDown(0.5);
     rule(doc, { dashed: true });
-    doc.fontSize(8).text(shop.receiptFooter || 'Thank You! Visit Again.', doc.page.margins.left, doc.y, { width, align: 'center' });
+    doc.fontSize(8).text(shop.receiptFooter || doc_.FOOTER, doc.page.margins.left, doc.y, { width, align: 'center' });
 
     const sig = readSignature(shop.signatureFile);
     if (sig) {
@@ -160,7 +160,7 @@ function renderReceipt({ shop, invoice }, height) {
       try {
         doc.image(sig, doc.page.margins.left + width / 2 - 35, doc.y, { fit: [70, 30] });
         doc.y += 32;
-        doc.fontSize(6.5).fillColor('#666').text('Authorised signatory', doc.page.margins.left, doc.y, { width, align: 'center' });
+        doc.fontSize(6.5).fillColor('#666').text('ผู้มีอำนาจลงนาม', doc.page.margins.left, doc.y, { width, align: 'center' });
       } catch {
         // unreadable image — skip rather than fail the whole receipt
       }

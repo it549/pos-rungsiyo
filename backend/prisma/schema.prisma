@@ -43,7 +43,7 @@ model ShopSettings {
   defaultTaxRate Float    @default(0)
   // Receipt customisation
   receiptHeader  String?
-  receiptFooter  String   @default("Thank You! Visit Again.")
+  receiptFooter  String   @default("ขอบคุณที่ใช้บริการ")
   showGst        Boolean  @default(true)
   autoPrintReceipt Boolean @default(false)
   // Direct-USB (ESC/POS) printing — see backend/src/lib/escposReceipt.js.

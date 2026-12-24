@@ -6,6 +6,7 @@ const { usePdfFonts, FONT, FONT_BOLD } = require('./pdfFonts');
 const { bahtText } = require('./bahtText');
 const { readSignature } = require('./signatures');
 
+const doc_ = require('./docLabels');
 const { formatMoney } = require('./format');
 const GREEN = '#0d3b28';
 const MUTED = '#66746b';
@@ -38,7 +39,7 @@ function amountInWords(amount) {
 const words = (shop, sym, amount) =>
   shop.currencyCode === 'THB' ? bahtText(amount) : `${sym === 'Rs.' ? 'Rupees' : shop.currencyCode} ${amountInWords(amount)}`;
 
-const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+const fmtDate = doc_.date;
 
 async function buildInvoicePdf({ shop, invoice }) {
   const sym = shop.currencySymbol || '฿';
@@ -62,40 +63,41 @@ async function buildInvoicePdf({ shop, invoice }) {
 
     // ---- header ----
     doc.font(FONT_BOLD).fontSize(18).fillColor(GREEN).text(shop.shopName, L, 40, { width: W * 0.6 });
+    doc.y += 4;
     doc.font(FONT).fontSize(9).fillColor(MUTED);
     if (shop.legalName) doc.text(shop.legalName, { width: W * 0.6 });
     const addr = [shop.address1, shop.address2, shop.city, shop.state, shop.pincode].filter(Boolean).join(', ');
     if (addr) doc.text(addr, { width: W * 0.6 });
-    const contact = [shop.phone && `Ph: ${shop.phone}`, shop.email].filter(Boolean).join('  |  ');
+    const contact = [shop.phone && `โทร. ${shop.phone}`, shop.email].filter(Boolean).join('  |  ');
     if (contact) doc.text(contact, { width: W * 0.6 });
-    if (shop.gstEnabled && shop.gstNumber) doc.text(`Tax ID: ${shop.gstNumber}`, { width: W * 0.6 });
+    if (shop.gstEnabled && shop.gstNumber) doc.text(`เลขประจำตัวผู้เสียภาษี ${shop.gstNumber}`, { width: W * 0.6 });
     const leftEnd = doc.y;
 
-    doc.font(FONT_BOLD).fontSize(20).fillColor('#17251d').text(shop.gstEnabled ? 'TAX INVOICE' : 'INVOICE', L + W * 0.6, 40, { width: W * 0.4, align: 'right' });
+    doc.font(FONT_BOLD).fontSize(20).fillColor('#17251d').text(shop.gstEnabled ? 'ใบกำกับภาษี' : 'ใบแจ้งหนี้', L + W * 0.6, 40, { width: W * 0.4, align: 'right' });
     doc.font(FONT).fontSize(9).fillColor(MUTED);
-    doc.text(`No: ${invoice.invoiceNumber}`, L + W * 0.6, 66, { width: W * 0.4, align: 'right' });
-    doc.text(`Date: ${fmtDate(invoice.createdAt || Date.now())}`, { width: W * 0.4, align: 'right', continued: false });
-    doc.text(`Payment: ${invoice.paymentMethod}`, L + W * 0.6, doc.y, { width: W * 0.4, align: 'right' });
+    doc.text(`เลขที่: ${invoice.invoiceNumber}`, L + W * 0.6, 66, { width: W * 0.4, align: 'right' });
+    doc.text(`วันที่: ${fmtDate(invoice.createdAt || Date.now())}`, { width: W * 0.4, align: 'right', continued: false });
+    doc.text(`ชำระโดย: ${doc_.payment(invoice.paymentMethod)}`, L + W * 0.6, doc.y, { width: W * 0.4, align: 'right' });
 
     let y = Math.max(leftEnd, doc.y) + 14;
     doc.moveTo(L, y).lineTo(R, y).lineWidth(1).strokeColor(LINE).stroke();
     y += 10;
 
     // ---- bill to ----
-    doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('BILL TO', L, y);
-    doc.font(FONT_BOLD).fontSize(11).fillColor('#17251d').text(invoice.customerName || 'Walk-in Customer', L, y + 12);
+    doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('ลูกค้า', L, y);
+    doc.font(FONT_BOLD).fontSize(11).fillColor('#17251d').text(doc_.customerName(invoice.customerName), L, y + 12);
     doc.font(FONT).fontSize(9).fillColor(MUTED);
-    if (invoice.customerPhone) doc.text(`Ph: ${invoice.customerPhone}`, L);
+    if (invoice.customerPhone) doc.text(`โทร. ${invoice.customerPhone}`, L);
     y = doc.y + 14;
 
     // ---- items table ----
     const cols = [
       { k: 'n', label: '#', w: 22, align: 'left' },
-      { k: 'name', label: 'Item', w: W - 22 - 48 - 70 - 48 - 80, align: 'left' },
-      { k: 'qty', label: 'Qty', w: 48, align: 'right' },
-      { k: 'rate', label: 'Rate', w: 70, align: 'right' },
+      { k: 'name', label: 'รายการ', w: W - 22 - 48 - 70 - 48 - 80, align: 'left' },
+      { k: 'qty', label: 'จำนวน', w: 48, align: 'right' },
+      { k: 'rate', label: 'ราคา', w: 70, align: 'right' },
       { k: 'gst', label: 'VAT', w: 48, align: 'right' },
-      { k: 'amt', label: 'Amount', w: 80, align: 'right' },
+      { k: 'amt', label: 'จำนวนเงิน', w: 80, align: 'right' },
     ];
     const drawHeader = (yy) => {
       doc.rect(L, yy, W, 20).fill(GREEN);
@@ -156,24 +158,24 @@ async function buildInvoicePdf({ shop, invoice }) {
       doc.text(value, totalsX + totalsW * 0.45, ty, { width: totalsW * 0.55, align: 'right' });
       ty += bold ? 18 : 14;
     };
-    trow('Subtotal', money(invoice.subtotal));
-    if (invoice.discountAmount > 0) trow(invoice.discountType === 'percent' ? `Discount (${invoice.discountValue}%)` : 'Discount', `- ${money(invoice.discountAmount)}`);
+    trow('รวมเป็นเงิน', money(invoice.subtotal));
+    if (invoice.discountAmount > 0) trow(invoice.discountType === 'percent' ? `ส่วนลด (${invoice.discountValue}%)` : 'ส่วนลด', `- ${money(invoice.discountAmount)}`);
     if (shop.gstEnabled && invoice.taxAmount > 0) {
-      trow('VAT (incl.)', money(invoice.taxAmount));
+      trow('ภาษีมูลค่าเพิ่ม (รวมในราคา)', money(invoice.taxAmount));
     }
-    if (invoice.returnValue > 0) trow('Returns', `- ${money(invoice.returnValue)}`);
-    if (invoice.creditApplied > 0) trow('Store credit used', `- ${money(invoice.creditApplied)}`);
+    if (invoice.returnValue > 0) trow('หักคืนสินค้า', `- ${money(invoice.returnValue)}`);
+    if (invoice.creditApplied > 0) trow('ใช้เครดิตร้าน', `- ${money(invoice.creditApplied)}`);
     const payable = Math.max(0, Math.round((invoice.totalAmount - invoice.returnValue - invoice.creditApplied) * 100) / 100);
     doc.moveTo(totalsX, ty).lineTo(R, ty).lineWidth(1).strokeColor(GREEN).stroke();
     ty += 5;
-    trow(invoice.returnValue > 0 || invoice.creditApplied > 0 ? 'NET PAYABLE' : 'GRAND TOTAL', money(payable), true);
-    trow(`Paid (${invoice.paymentMethod})`, money(invoice.amountPaid));
-    if (invoice.changeDue > 0) trow('Change', money(invoice.changeDue));
-    if (invoice.dueAmount > 0) trow('Balance due', money(invoice.dueAmount), true);
+    trow(invoice.returnValue > 0 || invoice.creditApplied > 0 ? 'ยอดชำระสุทธิ' : 'ยอดรวมทั้งสิ้น', money(payable), true);
+    trow(`รับชำระ (${doc_.payment(invoice.paymentMethod)})`, money(invoice.amountPaid));
+    if (invoice.changeDue > 0) trow('เงินทอน', money(invoice.changeDue));
+    if (invoice.dueAmount > 0) trow('ค้างชำระ', money(invoice.dueAmount), true);
 
     // left column beside totals
     let ly = y;
-    doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('AMOUNT IN WORDS', L, ly);
+    doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('จำนวนเงินตัวอักษร', L, ly);
     doc.font(FONT).fontSize(9).fillColor('#17251d').text(`${words(shop, sym, payable)}`, L, ly + 11, { width: W * 0.5 });
     ly = doc.y + 8;
     y = Math.max(ty, ly) + 10;
@@ -183,13 +185,13 @@ async function buildInvoicePdf({ shop, invoice }) {
     if (serialRows.length > 0) {
       const need = 24 + serialRows.length * 14;
       if (y + need > bottomLimit() - 70) { doc.addPage(); y = doc.page.margins.top; }
-      doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('WARRANTY / SERIAL NUMBERS', L, y);
+      doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('การรับประกัน / หมายเลขเครื่อง', L, y);
       y += 12;
       for (const r of serialRows) {
         if (y > bottomLimit() - 70) { doc.addPage(); y = doc.page.margins.top; }
         doc.font(FONT).fontSize(8.5).fillColor('#17251d').text(r.name, L, y, { width: W * 0.38, lineBreak: false, ellipsis: true });
         doc.font('Courier').text(r.serial, L + W * 0.4, y, { width: W * 0.25, lineBreak: false });
-        doc.font(FONT).text(r.ends ? `Warranty until ${fmtDate(r.ends)} (${r.months} mo)` : 'No warranty', L + W * 0.66, y, { width: W * 0.34, lineBreak: false });
+        doc.font(FONT).text(r.ends ? `ประกันถึง ${fmtDate(r.ends)} (${r.months} เดือน)` : 'ไม่มีประกัน', L + W * 0.66, y, { width: W * 0.34, lineBreak: false });
         y += 14;
       }
       y += 6;
@@ -214,7 +216,7 @@ async function buildInvoicePdf({ shop, invoice }) {
       y = doc.page.margins.top;
     }
     if (termsText) {
-      doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('TERMS', L, y, { lineBreak: false });
+      doc.font(FONT_BOLD).fontSize(8).fillColor(MUTED).text('เงื่อนไข', L, y, { lineBreak: false });
       doc.font(FONT).fontSize(8).fillColor(MUTED).text(termsText, L, y + 11, { width: W * 0.55, height: 60, ellipsis: true });
     }
     const sigW = 150;
@@ -230,7 +232,7 @@ async function buildInvoicePdf({ shop, invoice }) {
     }
     doc.moveTo(sigX, sigY + 44).lineTo(sigX + sigW, sigY + 44).lineWidth(0.75).strokeColor(MUTED).stroke();
     doc.font(FONT).fontSize(8).fillColor(MUTED);
-    doc.text('Authorised signatory', sigX + (sigW - doc.widthOfString('Authorised signatory')) / 2, sigY + 48, { lineBreak: false });
+    doc.text('ผู้มีอำนาจลงนาม', sigX + (sigW - doc.widthOfString('ผู้มีอำนาจลงนาม')) / 2, sigY + 48, { lineBreak: false });
     if (shop.signatoryName) {
       // Clip by measuring (not pdfkit's own ellipsis, which can wrap onto a new
       // page when a long name sits at the page foot).

@@ -22,6 +22,7 @@ model User {
   // Embedded in session tokens; bumping it signs the user out everywhere.
   tokenVersion Int @default(0)
   createdAt DateTime @default(now())
+  roles     UserRole[]
 }
 
 model ShopSettings {
@@ -208,6 +209,7 @@ model Invoice {
   customer       Customer?     @relation(fields: [customerId], references: [id])
   items          InvoiceItem[]
   returns        Return[]
+  warehouseLogs  WarehouseIntegrationLog[]
 
   @@index([shiftId])
   @@index([createdAt])
@@ -341,3 +343,168 @@ model ShiftMovement {
   shift     Shift    @relation(fields: [shiftId], references: [id], onDelete: Cascade)
 }
 
+// ---- S1.3 foundation tables (docs/S1_3_TABLE_PROPOSAL.md). Nothing reads or
+// writes them yet. CHECK constraints and the audit_logs trigger live in the
+// migration: Prisma cannot express them here.
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique
+  name        String
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id    Int              @id @default(autoincrement())
+  code  String           @unique
+  name  String
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int        @map("role_id")
+  permissionId Int        @map("permission_id")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId Int  @map("user_id")
+  roleId Int  @map("role_id")
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+// Append-only. actorUserId is deliberately not a foreign key so history outlives
+// the account.
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  occurredAt  DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  actorUserId Int?     @map("actor_user_id")
+  actorName   String   @map("actor_name")
+  terminalId  Int?     @map("terminal_id")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id")
+  before      Json?
+  after       Json?
+  reason      String?
+  requestId   String?  @map("request_id")
+  ip          String?
+
+  @@index([entityType, entityId])
+  @@index([actorUserId, occurredAt])
+  @@index([action, occurredAt])
+  @@map("audit_logs")
+}
+
+model PaymentMethod {
+  id                Int     @id @default(autoincrement())
+  code              String  @unique
+  name              String
+  isActive          Boolean @default(true) @map("is_active")
+  requiresReference Boolean @default(false) @map("requires_reference")
+  opensCashDrawer   Boolean @default(false) @map("opens_cash_drawer")
+  sortOrder         Int     @default(0) @map("sort_order")
+
+  @@map("payment_methods")
+}
+
+model DocumentSequence {
+  name        String   @id
+  prefix      String   @default("")
+  nextValue   BigInt   @default(1) @map("next_value")
+  resetPolicy String   @default("NEVER") @map("reset_policy")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("document_sequences")
+}
+
+model Terminal {
+  id           Int       @id @default(autoincrement())
+  name         String    @unique
+  printAgentId String?   @map("print_agent_id")
+  isActive     Boolean   @default(true) @map("is_active")
+  lastSeenAt   DateTime? @map("last_seen_at") @db.Timestamptz(6)
+
+  @@map("terminals")
+}
+
+model IdempotencyRecord {
+  id             Int       @id @default(autoincrement())
+  scope          String
+  key            String
+  requestHash    String    @map("request_hash")
+  state          String    @default("IN_PROGRESS")
+  responseStatus Int?      @map("response_status")
+  responseBody   Json?     @map("response_body")
+  lockedUntil    DateTime? @map("locked_until") @db.Timestamptz(6)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}
+
+model WarehouseIntegrationLog {
+  id             BigInt   @id @default(autoincrement())
+  requestId      String   @map("request_id")
+  operation      String
+  invoiceId      Int?     @map("invoice_id")
+  idempotencyKey String?  @map("idempotency_key")
+  endpoint       String
+  httpMethod     String   @map("http_method")
+  requestHash    String?  @map("request_hash")
+  requestBody    Json?    @map("request_body")
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body")
+  errorCode      String?  @map("error_code")
+  outcome        String?
+  durationMs     Int?     @map("duration_ms")
+  attempt        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  invoice        Invoice? @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId, createdAt])
+  @@index([idempotencyKey])
+  @@index([outcome, createdAt])
+  @@map("warehouse_integration_logs")
+}
+
+model SyncState {
+  resource       String    @id
+  cursor         String?
+  lastSuccessAt  DateTime? @map("last_success_at") @db.Timestamptz(6)
+  lastError      String?   @map("last_error")
+  catalogVersion String?   @map("catalog_version")
+
+  @@map("sync_state")
+}
+
+model SyncRun {
+  id            Int       @id @default(autoincrement())
+  resource      String
+  mode          String
+  status        String
+  startedAt     DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt    DateTime? @map("finished_at") @db.Timestamptz(6)
+  itemsUpserted Int       @default(0) @map("items_upserted")
+  itemsDeleted  Int       @default(0) @map("items_deleted")
+  error         String?
+
+  @@index([resource, startedAt])
+  @@map("sync_runs")
+}

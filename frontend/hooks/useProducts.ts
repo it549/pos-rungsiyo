@@ -18,6 +18,7 @@ export interface ProductInput {
   discountValue?: number;
   stock: number;
   trackSerial?: boolean;
+  onSale?: boolean;
   warrantyMonths?: number;
   reorderPoint?: number;
   supplierId?: number | null;
@@ -36,11 +37,19 @@ export function useProducts(search = "") {
 
 export const PRODUCT_PAGE_SIZE = 50;
 
-export function useProductPage(search: string, page: number) {
+// Empty string means "any".
+export interface ProductFilters {
+  status: "" | "on" | "off";
+  stock: "" | "in" | "out";
+  priced: "" | "yes" | "no";
+}
+
+export function useProductPage(search: string, page: number, filters: ProductFilters) {
   const params = new URLSearchParams({ limit: String(PRODUCT_PAGE_SIZE), offset: String(page * PRODUCT_PAGE_SIZE) });
   if (search) params.set("q", search);
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
   return useQuery({
-    queryKey: ["products", "page", search, page],
+    queryKey: ["products", "page", search, page, filters],
     queryFn: () => api.getPage<Product>(`/products?${params}`),
     // Keep the current rows on screen while the next page loads.
     placeholderData: keepPreviousData,

@@ -97,6 +97,8 @@ model Product {
   // With the shop-level serial switch on, a sale of this product must record
   // one IMEI / serial per unit sold (stock stays a plain quantity).
   trackSerial   Boolean       @default(false)
+  // False pauses selling; the product stays and can still be bought in again.
+  onSale        Boolean       @default(true)
   // Photo, stored as a file under data/product-images/ (see lib/productImages.js).
   imageFile     String?
   warrantyMonths Int          @default(0)

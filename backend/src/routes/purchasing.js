@@ -68,7 +68,7 @@ router.get('/reorder', wrap(async (req, res) => {
     SELECT p."id" AS "id", p."name" AS "name", p."stock" AS "stock", p."reorderPoint" AS "reorderPoint", p."purchasePrice" AS "purchasePrice",
            p."unit" AS "unit", p."supplierId" AS "supplierId", s."name" AS "supplierName"
     FROM "Product" p LEFT JOIN "Supplier" s ON s."id" = p."supplierId"
-    WHERE p."reorderPoint" > 0 AND p."stock" <= p."reorderPoint" ORDER BY s."name", p."name"`;
+    WHERE p."onSale" AND p."reorderPoint" > 0 AND p."stock" <= p."reorderPoint" ORDER BY s."name", p."name"`;
   const groups = new Map();
   for (const r of rows) {
     const key = r.supplierId ?? 0;

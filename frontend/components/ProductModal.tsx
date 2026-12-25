@@ -44,6 +44,7 @@ function buildProductSchema(t: TranslateFn) {
     discountValue: z.number().min(0, t("productModal.errMin0")),
     stock: z.number().min(0, t("productModal.errMin0")),
     trackSerial: z.boolean(),
+    onSale: z.boolean(),
     warrantyMonths: z.number().int().min(0).max(240),
     reorderPoint: z.number().min(0),
     supplierId: z.number().int().positive().nullable(),
@@ -100,6 +101,7 @@ export function ProductModal({ mode, product, initialBarcode, prefill, onClose }
       discountValue: product?.discountValue ?? 0,
       stock: product?.stock ?? 0,
       trackSerial: product?.trackSerial ?? false,
+      onSale: product?.onSale ?? true,
       warrantyMonths: product?.warrantyMonths ?? 0,
       reorderPoint: product?.reorderPoint ?? 0,
       supplierId: product?.supplierId ?? null,
@@ -338,6 +340,13 @@ export function ProductModal({ mode, product, initialBarcode, prefill, onClose }
             </div>
           )}
 
+          <label className="flex items-start gap-2 text-sm text-foreground">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--brand)]" {...register("onSale")} />
+            <span>
+              {t("productModal.onSale")}
+              <span className="block text-xs text-foreground/50">{t("productModal.onSaleDesc")}</span>
+            </span>
+          </label>
           {shop?.serialTracking && (
             <fieldset className="flex flex-col gap-3 rounded-xl border border-border p-4">
               <legend className="px-1 text-sm font-semibold">{t("productModal.serialLegend")}</legend>

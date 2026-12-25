@@ -10,6 +10,7 @@
 const { parse } = require('csv-parse/sync');
 const { readSheet } = require('read-excel-file/universal');
 const prisma = require('./prisma');
+const { isPausedName } = require('./pausedName');
 
 const { httpError } = require('./http');
 const { assertSafeZip } = require('./zipGuard');
@@ -163,7 +164,7 @@ async function importProducts(buffer, format, { dryRun }) {
     toCreate.push({
       row,
       data: {
-        barcode, sku: f.sku || null, name, category: f.category || null, unit: f.unit ? f.unit.toUpperCase() : null,
+        barcode, sku: f.sku || null, name, onSale: !isPausedName(name), category: f.category || null, unit: f.unit ? f.unit.toUpperCase() : null,
         purchasePrice: buy.value ?? 0, sellingPrice: sell.value, taxRate: tax.value ?? 0,
         discountType: dtype || null, discountValue: dtype ? dval.value ?? 0 : 0,
         stock: stock.value ?? 0, reorderPoint: reorder.value ?? 0,

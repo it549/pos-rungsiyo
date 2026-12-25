@@ -161,6 +161,7 @@ async function loadSaleLines(tx, settings, items) {
   for (const item of items) {
     const product = productMap.get(item.productId);
     if (!product) throw httpError(`Product ${item.productId} not found`, 404);
+    if (!product.onSale) throw httpError(`"${product.name}" is paused from sale`, 409);
     if (lacksStock(settings, product.stock, wanted.get(product.id))) {
       throw httpError(`Insufficient stock for "${product.name}" (have ${product.stock}, need ${wanted.get(product.id)})`, 409);
     }

@@ -43,6 +43,7 @@ const fields = {
   discountValue: z.number().min(0),
   stock: z.number().min(0).max(1_000_000),
   trackSerial: z.boolean(),
+  onSale: z.boolean(),
   warrantyMonths: z.number().int().min(0).max(240),
   reorderPoint: z.number().min(0).max(1_000_000),
   supplierId: z.number().int().positive().nullable(),
@@ -57,6 +58,7 @@ const createSchema = z.object({
   discountValue: fields.discountValue.default(0),
   stock: fields.stock.default(0),
   trackSerial: fields.trackSerial.default(false),
+  onSale: fields.onSale.default(true),
   warrantyMonths: fields.warrantyMonths.default(0),
   reorderPoint: fields.reorderPoint.default(0),
   supplierId: fields.supplierId.default(null),
@@ -110,12 +112,19 @@ function normalizeDiscount(data) {
   return data;
 }
 
-// GET /api/products?q=search
+// Optional list filters; a value that is not listed here is ignored.
+const FILTERS = {
+  status: { on: { onSale: true }, off: { onSale: false } },
+  stock: { in: { stock: { gt: 0 } }, out: { stock: { lte: 0 } } },
+  priced: { yes: { sellingPrice: { gt: 0 } }, no: { sellingPrice: 0 } },
+};
+
+// GET /api/products?q=search&status=on|off&stock=in|out&priced=yes|no
 router.get('/', async (req, res) => {
   const q = (req.query.q || '').toString().trim();
-  const where = q
-    ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { barcode: { contains: q, mode: 'insensitive' } }, { sku: { contains: q, mode: 'insensitive' } }, { category: { contains: q, mode: 'insensitive' } }] }
-    : undefined;
+  const and = Object.entries(FILTERS).flatMap(([key, options]) => (Object.hasOwn(options, req.query[key]) ? [options[req.query[key]]] : []));
+  if (q) and.push({ OR: ['name', 'barcode', 'sku', 'category'].map((field) => ({ [field]: { contains: q, mode: 'insensitive' } })) });
+  const where = and.length ? { AND: and } : undefined;
   // The total lets a screen page through more rows than one response holds.
   res.set('X-Total-Count', String(await prisma.product.count({ where })));
   const products = await prisma.product.findMany({
@@ -132,7 +141,7 @@ router.get('/low-stock', async (req, res) => {
   const settings = await getSettings();
   const threshold = settings?.lowStockAlert ?? 5;
   const products = await prisma.product.findMany({
-    where: { stock: { lte: threshold } },
+    where: { onSale: true, stock: { lte: threshold } },
     orderBy: { stock: 'asc' },
   });
   res.json({ threshold, products: products.map((p) => productFor(req.user, p)) });
@@ -199,7 +208,7 @@ router.post('/import', requirePerm('inventory'), express.raw({ type: () => true,
 // A price sheet to fill in: every product with its current price (blank when
 // it has none). Upload it again through POST /prices.
 router.get('/prices/sheet.csv', requirePerm('inventory'), async (req, res) => {
-  const products = await prisma.product.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }] });
+  const products = await prisma.product.findMany({ where: { onSale: true }, orderBy: [{ name: 'asc' }, { id: 'asc' }] });
   // A leading =, +, - or @ would run as a formula when Excel opens the file.
   const cell = (v) => {
     const s = String(v ?? '').replace(/^(?=[=+\-@])/, "'");

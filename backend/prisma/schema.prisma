@@ -88,11 +88,11 @@ model Product {
   name          String
   category      String?
   unit          String? // UQC code, e.g. "PCS", "KGS" — see frontend/lib/masters.ts UQC_UNITS
-  purchasePrice Float
-  sellingPrice  Float
+  purchasePrice Decimal @db.Decimal(14, 4)
+  sellingPrice  Decimal @db.Decimal(14, 4)
   taxRate       Float         @default(0) // GST % for this product
   discountType  String?       // "percent" | "amount" | null (no standing discount)
-  discountValue Float         @default(0) // interpreted per discountType; applied automatically at checkout
+  discountValue Decimal         @default(0) @db.Decimal(14, 4) // interpreted per discountType; applied automatically at checkout
   stock         Float         @default(0) // fractional for weighed goods (kg, litre)
   // With the shop-level serial switch on, a sale of this product must record
   // one IMEI / serial per unit sold (stock stays a plain quantity).
@@ -153,9 +153,9 @@ model Customer {
   name          String
   phone         String    @unique
   email         String?
-  totalSpent    Float     @default(0)
-  totalDue      Float     @default(0) // outstanding credit ("udhaar") owed by this customer
-  creditBalance Float     @default(0) // store credit owed TO the customer (e.g. from a return kept as balance)
+  totalSpent    Decimal     @default(0) @db.Decimal(14, 2)
+  totalDue      Decimal     @default(0) @db.Decimal(14, 2) // outstanding credit ("udhaar") owed by this customer
+  creditBalance Decimal     @default(0) @db.Decimal(14, 2) // store credit owed TO the customer (e.g. from a return kept as balance)
   visits        Int       @default(0)
   gstin         String?
   // UID of an NFC loyalty card / tag — tapping it on a USB or phone reader
@@ -173,7 +173,7 @@ model Customer {
 model CustomerDuePayment {
   id         Int      @id @default(autoincrement())
   customerId Int
-  amount     Float
+  amount     Decimal @db.Decimal(14, 2)
   note       String?
   createdAt  DateTime @default(now())
   customer   Customer @relation(fields: [customerId], references: [id])
@@ -185,20 +185,20 @@ model Invoice {
   customerId     Int?
   customerName   String        @default("Walk-in Customer")
   customerPhone  String?
-  subtotal       Float // sum of line bases, pre-discount, pre-tax
+  subtotal       Decimal @db.Decimal(14, 2) // sum of line bases, pre-discount, pre-tax
   discountType   String? // "percent" | "amount"
-  discountValue  Float         @default(0)
-  discountAmount Float         @default(0) // manual discount in currency
-  taxAmount      Float         @default(0)
-  totalAmount    Float // final payable
+  discountValue  Decimal         @default(0) @db.Decimal(14, 4)
+  discountAmount Decimal         @default(0) @db.Decimal(14, 2) // manual discount in currency
+  taxAmount      Decimal         @default(0) @db.Decimal(14, 2)
+  totalAmount    Decimal @db.Decimal(14, 2) // final payable
   paymentMethod  String        @default("CASH") // CASH | CARD
-  amountPaid     Float         @default(0)
-  changeDue      Float         @default(0)
-  dueAmount      Float         @default(0) // unpaid shortfall added to the customer's running due ("udhaar")
-  previousDuePaid Float        @default(0) // old due the customer cleared as part of this same bill
-  returnValue    Float         @default(0) // value of items returned on this bill, netted against the sale
-  creditApplied  Float         @default(0) // store credit the customer spent on this bill
-  refundValue    Float         @default(0) // paid back to the customer (returns beyond the purchase) as cash or credit
+  amountPaid     Decimal         @default(0) @db.Decimal(14, 2)
+  changeDue      Decimal         @default(0) @db.Decimal(14, 2)
+  dueAmount      Decimal         @default(0) @db.Decimal(14, 2) // unpaid shortfall added to the customer's running due ("udhaar")
+  previousDuePaid Decimal        @default(0) @db.Decimal(14, 2) // old due the customer cleared as part of this same bill
+  returnValue    Decimal         @default(0) @db.Decimal(14, 2) // value of items returned on this bill, netted against the sale
+  creditApplied  Decimal         @default(0) @db.Decimal(14, 2) // store credit the customer spent on this bill
+  refundValue    Decimal         @default(0) @db.Decimal(14, 2) // paid back to the customer (returns beyond the purchase) as cash or credit
   refundMode     String? // "CASH" | "CREDIT" — how refundValue was settled
   cashierName    String?
   // Customer's signature captured at the till (file under data/signatures/).
@@ -223,11 +223,11 @@ model InvoiceItem {
   name      String
   unit      String? // snapshot of the product's UQC at time of sale
   quantity  Float
-  price     Float // unit selling price at time of sale
-  costPrice Float   @default(0) // product purchase price at time of sale — drives margin reports
+  price     Decimal @db.Decimal(14, 4) // unit selling price at time of sale
+  costPrice Decimal   @default(0) @db.Decimal(14, 4) // product purchase price at time of sale — drives margin reports
   taxRate   Float   @default(0)
-  taxAmount Float   @default(0) // tax for this line (on discounted base)
-  total     Float // line total incl. tax, after prorated discount
+  taxAmount Decimal   @default(0) @db.Decimal(14, 2) // tax for this line (on discounted base)
+  total     Decimal @db.Decimal(14, 2) // line total incl. tax, after prorated discount
   warrantyMonths Int @default(0)
   invoice   Invoice @relation(fields: [invoiceId], references: [id])
   product   Product @relation(fields: [productId], references: [id])
@@ -248,7 +248,7 @@ model Return {
   id           Int          @id @default(autoincrement())
   invoiceId    Int
   customerId   Int?
-  totalRefund  Float
+  totalRefund  Decimal @db.Decimal(14, 2)
   refundMethod String // "CASH" | "CARD" | "DUE_ADJUST"
   note         String?
   createdAt    DateTime     @default(now())
@@ -264,7 +264,7 @@ model ReturnItem {
   productId     Int
   name          String
   quantity      Float
-  refundAmount  Float
+  refundAmount  Decimal @db.Decimal(14, 2)
   return        Return      @relation(fields: [returnId], references: [id])
   invoiceItem   InvoiceItem @relation(fields: [invoiceItemId], references: [id])
   product       Product     @relation(fields: [productId], references: [id])
@@ -295,7 +295,7 @@ model PurchaseOrder {
   supplierId Int
   status     String   @default("DRAFT") // DRAFT | SENT | RECEIVED | CANCELLED
   notes      String?
-  totalCost  Float    @default(0)
+  totalCost  Decimal    @default(0) @db.Decimal(14, 2)
   createdAt  DateTime @default(now())
   receivedAt DateTime?
   supplier   Supplier @relation(fields: [supplierId], references: [id])
@@ -310,7 +310,7 @@ model PurchaseOrderItem {
   productId   Int
   name        String
   quantity    Float
-  unitCost    Float
+  unitCost    Decimal @db.Decimal(14, 4)
   receivedQty Float    @default(0)
   order       PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product     Product  @relation(fields: [productId], references: [id])
@@ -323,10 +323,10 @@ model Shift {
   userName      String
   openedAt      DateTime  @default(now())
   closedAt      DateTime?
-  openingFloat  Float     @default(0)
-  closingCounted Float?
-  expectedCash  Float?
-  variance      Float?
+  openingFloat  Decimal     @default(0) @db.Decimal(14, 2)
+  closingCounted Decimal? @db.Decimal(14, 2)
+  expectedCash  Decimal? @db.Decimal(14, 2)
+  variance      Decimal? @db.Decimal(14, 2)
   note          String?
   movements     ShiftMovement[]
 
@@ -337,7 +337,7 @@ model ShiftMovement {
   id        Int      @id @default(autoincrement())
   shiftId   Int
   type      String // IN | OUT
-  amount    Float
+  amount    Decimal @db.Decimal(14, 2)
   note      String?
   createdAt DateTime @default(now())
   shift     Shift    @relation(fields: [shiftId], references: [id], onDelete: Cascade)

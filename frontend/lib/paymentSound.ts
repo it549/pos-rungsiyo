@@ -1,5 +1,5 @@
 // "Soundbox"-style payment confirmation: a short two-tone chime plus a spoken
-// "Payment received" line, played on the till when the cashier completes a
+// Thai "money received" line, played on the till when the cashier completes a
 // sale. Entirely in the browser (Web Audio + speech synthesis) — no hardware,
 // no network. The on/off choice is a per-device convenience kept in localStorage.
 const KEY = "nodedr-pos-payment-sound";
@@ -43,14 +43,28 @@ function chime() {
   }
 }
 
-export function playPaymentConfirmation(amountText: string, speak: boolean) {
+// Digits and no thousands separators: Thai voices read those as whole numbers.
+export function thaiPaymentText(amount: number): string {
+  const total = Math.round(amount * 100);
+  const satang = total % 100;
+  return `ได้รับเงิน ${Math.floor(total / 100)} บาท${satang ? ` ${satang} สตางค์` : ""}`;
+}
+
+export function playPaymentConfirmation(amount: number, speak: boolean) {
   if (!paymentSoundEnabled()) return;
   chime();
   if (!speak) return;
   try {
     if (!("speechSynthesis" in window)) return;
-    const u = new SpeechSynthesisUtterance(`Payment received. ${amountText}`);
+    const u = new SpeechSynthesisUtterance(thaiPaymentText(amount));
+    u.lang = "th-TH";
     u.rate = 0.95;
+    // The voice list can still be loading; only a loaded list proves there is no
+    // Thai voice, and another language's voice would read this as noise.
+    const voices = window.speechSynthesis.getVoices();
+    const thai = voices.find((v) => v.lang.toLowerCase().startsWith("th"));
+    if (thai) u.voice = thai;
+    else if (voices.length) return;
     setTimeout(() => window.speechSynthesis.speak(u), 450);
   } catch {
     // no speech voices — chime alone is fine

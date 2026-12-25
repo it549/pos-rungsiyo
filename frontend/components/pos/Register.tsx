@@ -256,8 +256,8 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
       queryClient.invalidateQueries({ queryKey: queryKeys.customers });
       setCompletedSale({ id: invoice.id, invoiceNumber: invoice.invoiceNumber, totalAmount: invoice.totalAmount });
       const paidCash = invoice.paymentMethod === "CASH";
-      // Soundbox-style confirmation: chime for every sale, spoken for UPI/card.
-      playPaymentConfirmation(`${money(invoice.totalAmount)}`, !paidCash);
+      // Soundbox-style confirmation: a chime and the amount, spoken, for every sale.
+      playPaymentConfirmation(invoice.totalAmount, true);
       resetSale();
       // Cash sale + a drawer on the receipt printer: kick it open (best effort).
       const till = tillPrinter();
@@ -363,7 +363,7 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
               const next = !soundOn;
               setSoundOn(next);
               setPaymentSoundEnabled(next);
-              if (next) playPaymentConfirmation(money(0).replace(/[\d.,]+/, "test"), false);
+              if (next) playPaymentConfirmation(0, false);
             }}
           >
             {soundOn ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}

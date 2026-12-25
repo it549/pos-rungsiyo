@@ -5,6 +5,7 @@
 
 const doc_ = require('./docLabels');
 const { formatMoney, esc } = require('./format');
+const { receiptLogoDataUri } = require('./logo');
 // Builds a standalone, self-printing HTML receipt. Loaded into a hidden
 // same-page iframe (see frontend/lib/print.ts) rather than a new tab, it
 // calls window.print() on load — the browser's own print dialog lets the
@@ -99,6 +100,7 @@ function buildReceiptHtml({ shop, invoice }) {
   .receipt { width: 100%; margin: 0; }
   h1 { font-size: 15px; text-align: center; margin: 0 0 2px; }
   .center { text-align: center; }
+  .logo { display: block; width: 18mm; height: 18mm; margin: 0 auto 4px; }
   .muted { color: #555; font-size: 11px; line-height: 1.35; }
   .rule { border: none; border-top: 1px dashed #999; margin: 5px 0; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -124,6 +126,7 @@ function buildReceiptHtml({ shop, invoice }) {
     window.addEventListener('message', function (e) { if (e.data === 'print') window.print(); });
   </script>
   <div class="receipt">
+    <img class="logo" src="${receiptLogoDataUri}" alt="">
     ${shop.receiptHeader ? `<p class="center muted">${esc(shop.receiptHeader).replace(/\n/g, '<br>')}</p>` : ''}
     <h1>${esc(shop.shopName)}</h1>
     ${shop.legalName ? `<p class="center muted">${esc(shop.legalName)}</p>` : ''}

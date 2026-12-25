@@ -7,6 +7,7 @@ const { bahtText } = require('./bahtText');
 const { readSignature } = require('./signatures');
 
 const doc_ = require('./docLabels');
+const { colorLogo } = require('./logo');
 const { formatMoney } = require('./format');
 const GREEN = '#0d3b28';
 const MUTED = '#66746b';
@@ -62,16 +63,19 @@ async function buildInvoicePdf({ shop, invoice }) {
     const bottomLimit = () => doc.page.height - doc.page.margins.bottom - 20;
 
     // ---- header ----
-    doc.font(FONT_BOLD).fontSize(18).fillColor(GREEN).text(shop.shopName, L, 40, { width: W * 0.6 });
+    doc.image(colorLogo, L, 40, { width: 44 });
+    const textX = L + 54;
+    const textW = W * 0.6 - 54;
+    doc.font(FONT_BOLD).fontSize(18).fillColor(GREEN).text(shop.shopName, textX, 40, { width: textW });
     doc.y += 4;
     doc.font(FONT).fontSize(9).fillColor(MUTED);
-    if (shop.legalName) doc.text(shop.legalName, { width: W * 0.6 });
+    if (shop.legalName) doc.text(shop.legalName, { width: textW });
     const addr = [shop.address1, shop.address2, shop.city, shop.state, shop.pincode].filter(Boolean).join(', ');
-    if (addr) doc.text(addr, { width: W * 0.6 });
+    if (addr) doc.text(addr, { width: textW });
     const contact = [shop.phone && `โทร. ${shop.phone}`, shop.email].filter(Boolean).join('  |  ');
-    if (contact) doc.text(contact, { width: W * 0.6 });
-    if (shop.gstEnabled && shop.gstNumber) doc.text(`เลขประจำตัวผู้เสียภาษี ${shop.gstNumber}`, { width: W * 0.6 });
-    const leftEnd = doc.y;
+    if (contact) doc.text(contact, { width: textW });
+    if (shop.gstEnabled && shop.gstNumber) doc.text(`เลขประจำตัวผู้เสียภาษี ${shop.gstNumber}`, { width: textW });
+    const leftEnd = Math.max(doc.y, 40 + 44);
 
     doc.font(FONT_BOLD).fontSize(20).fillColor('#17251d').text(shop.gstEnabled ? 'ใบกำกับภาษี' : 'ใบแจ้งหนี้', L + W * 0.6, 40, { width: W * 0.4, align: 'right' });
     doc.font(FONT).fontSize(9).fillColor(MUTED);

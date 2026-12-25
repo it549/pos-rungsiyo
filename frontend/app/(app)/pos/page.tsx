@@ -268,29 +268,9 @@ export default function PosPage() {
       const till = tillPrinter();
       if (till.enabled) {
         if (paidCash && till.drawer) openDrawerViaQz().catch(() => show(t("qz.failed"), "error"));
-      } else if (paidCash && shop?.cashDrawer && shop.autoPrintMethod !== "usb") api.post("/print/drawer").catch(() => {});
+      }
       if (shop?.autoPrintReceipt) {
-        if (till.enabled) {
-          openReceiptPrint(invoice.id, () => show(t("qz.fallback"), "error"));
-        } else if (shop.autoPrintMethod === "usb") {
-          // Send straight to the USB thermal printer — a plain async request,
-          // NOT the modal window.print() dialog. On a Debian till with no
-          // browser-configured printer that dialog has nothing to open and
-          // freezes the screen after every sale (which showed up as checkout
-          // "hanging", especially on store-credit/refund bills); the USB path
-          // has no dialog to hang on. Fire-and-forget with a toast on failure
-          // so a printer problem never blocks the next customer.
-          api.post(`/print/${invoice.id}/usb`).catch((err) =>
-            show(err instanceof ApiError ? err.message : t("pos.autoPrintFail"), "error")
-          );
-        } else {
-          // Deferred one tick so the "Sale complete" card is definitely
-          // painted before the OS print dialog opens — window.print() is
-          // modal in most browsers and pauses the tab, which otherwise can
-          // read as the app having frozen mid-checkout instead of having
-          // already finished.
-          setTimeout(() => openReceiptPrint(invoice.id), 0);
-        }
+        openReceiptPrint(invoice.id, () => show(t("qz.fallback"), "error"));
       }
     } catch (err) {
       show(describeApiError(err, t("pos.checkoutFailed")), "error");
@@ -298,7 +278,7 @@ export default function PosPage() {
       setIsCheckingOut(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gstin, shop?.cashDrawer, cart, returnLines, refundMode, creditUse, customerName, customerPhone, discountType, discountValue, paymentMethod, amountPaid, dueToClear, canFinalize, isCheckingOut, queryClient, show, withPasswordConfirm, shop?.autoPrintReceipt, shop?.autoPrintMethod, t]);
+  }, [gstin, cart, returnLines, refundMode, creditUse, customerName, customerPhone, discountType, discountValue, paymentMethod, amountPaid, dueToClear, canFinalize, isCheckingOut, queryClient, show, withPasswordConfirm, shop?.autoPrintReceipt, t]);
 
   useBarcodeScanner({
     onScan: handleScan,

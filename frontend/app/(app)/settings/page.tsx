@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { TillPrinterCard } from "@/components/TillPrinterCard";
+import { ReceiptPreview } from "@/components/ReceiptPreview";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
@@ -254,51 +255,15 @@ function TaxTab({ settings }: { settings: ShopSettings }) {
   );
 }
 
-type PrinterDiag = {
-  lpDevices: string[];
-  libusbPrinter: { id: string } | null;
-  canPrint: boolean;
-  notes: string[];
-};
-
 function ReceiptTab({ settings }: { settings: ShopSettings }) {
   const save = useSaver();
-  const { show } = useToast();
   const { t } = useTranslation();
   const [header, setHeader] = useState(settings.receiptHeader ?? "");
   const [footer, setFooter] = useState(settings.receiptFooter ?? "");
   const [autoPrint, setAutoPrint] = useState(settings.autoPrintReceipt);
-  const [autoPrintMethod, setAutoPrintMethod] = useState(settings.autoPrintMethod ?? "browser");
-  const [usbWidth, setUsbWidth] = useState(String(settings.usbPrinterWidth));
-  const [diag, setDiag] = useState<PrinterDiag | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [testing, setTesting] = useState(false);
-
-  async function checkPrinter() {
-    setChecking(true);
-    try {
-      setDiag(await api.get<PrinterDiag>("/print/diagnostics"));
-    } catch (err) {
-      show(err instanceof ApiError ? err.message : t("settings.receipt.checkFailed"), "error");
-    } finally {
-      setChecking(false);
-    }
-  }
-
-  async function testPrint() {
-    setTesting(true);
-    try {
-      await api.post("/print/test");
-      show(t("settings.receipt.testSent"), "success");
-    } catch (err) {
-      show(err instanceof ApiError ? err.message : t("settings.receipt.testFailed"), "error");
-    } finally {
-      setTesting(false);
-    }
-  }
-
   return (
-    <Card className="max-w-2xl p-6">
+    <div className="flex flex-col items-start gap-4 lg:flex-row">
+    <Card className="w-full max-w-2xl p-6">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -306,8 +271,6 @@ function ReceiptTab({ settings }: { settings: ShopSettings }) {
             receiptHeader: header,
             receiptFooter: footer,
             autoPrintReceipt: autoPrint,
-            autoPrintMethod,
-            usbPrinterWidth: Number(usbWidth),
           });
         }}
         className="flex flex-col gap-4"
@@ -318,20 +281,6 @@ function ReceiptTab({ settings }: { settings: ShopSettings }) {
           checked={autoPrint}
           onChange={setAutoPrint}
         />
-        {autoPrint && (
-          <Select
-            label={t("settings.receipt.autoPrintUsing")}
-            value={autoPrintMethod}
-            onChange={(e) => setAutoPrintMethod(e.target.value as "browser" | "usb")}
-            options={[
-              { value: "browser", label: t("settings.receipt.browserPrint") },
-              { value: "usb", label: t("settings.receipt.usbPrint") },
-            ]}
-          />
-        )}
-        {autoPrint && autoPrintMethod === "usb" && (
-          <p className="-mt-2 text-xs text-foreground/60">{t("settings.receipt.usbPrintDesc")}</p>
-        )}
         <div className="flex flex-col gap-1.5">
           <label htmlFor="rh" className="text-sm font-medium text-foreground">
             {t("settings.receipt.headerLabel")}
@@ -356,60 +305,11 @@ function ReceiptTab({ settings }: { settings: ShopSettings }) {
             className="rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
           />
         </div>
-        <Select
-          label={t("settings.receipt.usbWidth")}
-          value={usbWidth}
-          onChange={(e) => setUsbWidth(e.target.value)}
-          options={[
-            { value: "80", label: t("settings.receipt.width80") },
-            { value: "58", label: t("settings.receipt.width58") },
-          ]}
-        />
         <Button type="submit" className="self-start">{t("settings.receipt.save")}</Button>
       </form>
-
-      {/* USB printer check — one click to see what the backend detects and to
-          send a physical test slip, so a shop can confirm the printer works
-          without ringing up a real sale. */}
-      <div className="mt-6 border-t border-border pt-5">
-        <h3 className="text-sm font-semibold text-foreground">{t("settings.receipt.usbCheck")}</h3>
-        <p className="mt-1 text-xs text-foreground/60">{t("settings.receipt.usbCheckDesc")}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" onClick={checkPrinter} disabled={checking}>
-            {checking ? t("settings.receipt.checking") : t("settings.receipt.checkPrinter")}
-          </Button>
-          <Button type="button" variant="secondary" onClick={testPrint} disabled={testing}>
-            {testing ? t("settings.receipt.printing") : t("settings.receipt.printTest")}
-          </Button>
-        </div>
-        {diag && (
-          <div
-            className={`mt-3 rounded-lg border p-3 text-xs ${
-              diag.canPrint ? "border-success/30 bg-success/10 text-success" : "border-danger/30 bg-danger/10 text-danger"
-            }`}
-          >
-            <p className="font-semibold">
-              {diag.canPrint ? t("settings.receipt.printerDetected") : t("settings.receipt.noPrinter")}
-            </p>
-            <ul className="mt-1.5 space-y-0.5 text-foreground/70">
-              <li>
-                {t("settings.receipt.kernelNodes", {
-                  nodes: diag.lpDevices.length > 0 ? diag.lpDevices.join(", ") : t("settings.receipt.nodesNone"),
-                })}
-              </li>
-              <li>
-                {t("settings.receipt.usbDevice", {
-                  device: diag.libusbPrinter ? diag.libusbPrinter.id : t("settings.receipt.deviceNone"),
-                })}
-              </li>
-              {diag.notes.map((n, i) => (
-                <li key={i}>{n}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
     </Card>
+    <ReceiptPreview header={header} footer={footer} settings={settings} />
+    </div>
   );
 }
 

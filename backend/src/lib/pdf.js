@@ -8,6 +8,7 @@ const { readSignature } = require('./signatures');
 
 const doc_ = require('./docLabels');
 const { formatMoney } = require('./format');
+const { receiptLogo } = require('./logo');
 // A drawn horizontal rule spanning the content width. Earlier this used
 // repeated '-'/'=' characters via doc.text(), but at this page width that
 // wraps onto multiple lines instead of drawing a single separator.
@@ -44,6 +45,11 @@ function renderReceipt({ shop, invoice }, height) {
 
     const sym = shop.currencySymbol || '฿';
     const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+
+    const logoSize = 48;
+    doc.image(receiptLogo, doc.page.margins.left + (width - logoSize) / 2, doc.y, { width: logoSize });
+    doc.x = doc.page.margins.left;
+    doc.y = doc.page.margins.top + logoSize + 6;
 
     doc.font(FONT_BOLD).fontSize(13).text(shop.shopName, { align: 'center' });
     doc.font(FONT).fontSize(8);

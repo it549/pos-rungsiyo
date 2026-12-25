@@ -1,6 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
+const { lookupVatRegistrant } = require('../lib/rdVat');
 const { audit } = require('../lib/audit');
 const { requireAuth, requirePerm } = require('../middleware/auth');
 const { round2 } = require('../lib/pricing');
@@ -11,16 +12,19 @@ router.use(requireAuth);
 
 const customerSchema = z.object({
   name: z.string().trim().min(1).max(160),
-  phone: z.string().trim().min(3).max(30),
+  // Companies are found by name, so a phone number is optional.
+  phone: z.string().trim().max(30).optional().or(z.literal('')),
   email: z.string().trim().max(200).optional().or(z.literal('')),
   gstin: z.string().trim().toUpperCase().max(20).optional().or(z.literal('')),
+  address: z.string().trim().max(500).optional().or(z.literal('')),
+  branchCode: z.string().trim().regex(/^\d{5}$/).optional().or(z.literal('')),
 });
 
 // GET /api/customers?q=search
 router.get('/', async (req, res) => {
   const q = (req.query.q || '').toString().trim();
   const customers = await prisma.customer.findMany({
-    where: q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { phone: { contains: q, mode: 'insensitive' } }] } : undefined,
+    where: q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { phone: { contains: q, mode: 'insensitive' } }, { gstin: { contains: q } }] } : undefined,
     orderBy: { createdAt: 'desc' },
     take: 500,
   });
@@ -51,6 +55,30 @@ router.get('/top-due', async (req, res) => {
   res.json(customers);
 });
 
+// GET /api/customers/tax-lookup/:taxId?branch=00000 — name and address for a
+// tax ID: our own record first, then the Revenue Department. ?source=rd skips
+// our records, for forms that need the address in parts.
+router.get('/tax-lookup/:taxId', async (req, res) => {
+  const taxId = String(req.params.taxId);
+  const branch = String(req.query.branch || '00000').padStart(5, '0');
+  if (!/^\d{13}$/.test(taxId) || !/^\d{5}$/.test(branch)) return res.status(400).json({ error: 'Tax ID must be 13 digits' });
+
+  const known = req.query.source !== 'rd' && await prisma.customer.findFirst({
+    where: { gstin: taxId, address: { not: null }, OR: [{ branchCode: branch }, ...(branch === '00000' ? [{ branchCode: null }] : [])] },
+    orderBy: { id: 'asc' },
+  });
+  if (known) return res.json({ source: 'customer', customer: known, name: known.name, address: known.address, branchCode: branch });
+
+  try {
+    const found = await lookupVatRegistrant(taxId, branch);
+    if (!found) return res.status(404).json({ error: 'No VAT registrant with that tax ID and branch' });
+    res.json({ source: 'rd', customer: null, ...found });
+  } catch (e) {
+    console.error('Tax ID lookup failed:', e.message);
+    res.status(502).json({ error: 'The Revenue Department service is not reachable' });
+  }
+});
+
 // GET /api/customers/phone/:phone — POS customer lookup
 router.get('/phone/:phone', async (req, res) => {
   const customer = await prisma.customer.findUnique({ where: { phone: req.params.phone } });
@@ -62,6 +90,14 @@ router.get('/phone/:phone', async (req, res) => {
 router.get('/by-card/:uid', async (req, res) => {
   const customer = await prisma.customer.findUnique({ where: { cardUid: String(req.params.uid).toUpperCase() } });
   if (!customer) return res.status(404).json({ error: 'No customer linked to that card' });
+  res.json(customer);
+});
+
+// GET /api/customers/:id — the customer on an earlier bill.
+router.get('/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  const customer = Number.isInteger(id) ? await prisma.customer.findUnique({ where: { id } }) : null;
+  if (!customer) return res.status(404).json({ error: 'Customer not found' });
   res.json(customer);
 });
 
@@ -83,7 +119,9 @@ router.post('/', requirePerm('customers'), async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
   }
-  const existing = await prisma.customer.findUnique({ where: { phone: parsed.data.phone } });
+  // An empty phone is stored as none: the column is unique.
+  parsed.data.phone ||= null;
+  const existing = parsed.data.phone ? await prisma.customer.findUnique({ where: { phone: parsed.data.phone } }) : null;
   if (existing) return res.status(409).json({ error: 'A customer with that phone already exists', customer: existing });
 
   const customer = await prisma.customer.create({ data: parsed.data });
@@ -157,7 +195,8 @@ router.put('/:id', requirePerm('customers'), async (req, res) => {
     return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
   }
   try {
-    const customer = await prisma.customer.update({ where: { id }, data: parsed.data });
+    const data = parsed.data.phone === '' ? { ...parsed.data, phone: null } : parsed.data;
+    const customer = await prisma.customer.update({ where: { id }, data });
     res.json(customer);
   } catch {
     res.status(404).json({ error: 'Customer not found' });

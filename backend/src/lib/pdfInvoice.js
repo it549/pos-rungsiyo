@@ -92,7 +92,8 @@ async function buildInvoicePdf({ shop, invoice }) {
     doc.font(FONT_BOLD).fontSize(11).fillColor('#17251d').text(doc_.customerName(invoice.customerName), L, y + 12);
     doc.font(FONT).fontSize(9).fillColor(MUTED);
     if (invoice.customerPhone) doc.text(`โทร. ${invoice.customerPhone}`, L);
-    if (invoice.customerGstin) doc.text(`เลขประจำตัวผู้เสียภาษี ${invoice.customerGstin}`, L);
+    if (invoice.customerAddress) doc.text(invoice.customerAddress, L, doc.y, { width: W * 0.6 });
+    if (invoice.customerGstin) doc.text(doc_.taxIdLine(invoice), L);
     y = doc.y + 14;
 
     // ---- items table ----

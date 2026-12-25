@@ -11,6 +11,8 @@ export interface DisplayState {
   tax: number;
   total: number;
   thankYou?: boolean;
+  /** "Scan to pay": the QR text for the amount being collected. */
+  pay?: { payload?: string; image?: string; amount: number };
 }
 
 export const DISPLAY_CHANNEL = "nodedr-pos-display";

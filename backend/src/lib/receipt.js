@@ -132,7 +132,7 @@ function buildReceiptHtml({ shop, invoice }) {
     ${shop.legalName ? `<p class="center muted">${esc(shop.legalName)}</p>` : ''}
     <p class="center muted">
       ${esc(shop.address1)}${shop.address2 ? `, ${esc(shop.address2)}` : ''}<br>
-      ${[shop.city, shop.state].filter(Boolean).map(esc).join(', ')}
+      ${[shop.city, shop.state, shop.pincode].filter(Boolean).map(esc).join(' ')}
       ${shop.phone ? `<br>โทร. ${esc(shop.phone)}` : ''}
       ${shop.gstEnabled && shop.gstNumber ? `<br>เลขประจำตัวผู้เสียภาษี ${esc(shop.gstNumber)}` : ''}
     </p>
@@ -141,6 +141,8 @@ function buildReceiptHtml({ shop, invoice }) {
       ${esc(dateStr)}<br>
       เลขที่: ${esc(invoice.invoiceNumber)}<br>
       ลูกค้า: ${esc(doc_.customerName(invoice.customerName))}${invoice.customerPhone ? ` · ${esc(invoice.customerPhone)}` : ''}
+      ${invoice.customerAddress ? `<br>${esc(invoice.customerAddress)}` : ''}
+      ${invoice.customerGstin ? `<br>${esc(doc_.taxIdLine(invoice))}` : ''}
     </p>
     <hr class="rule">
     <table>

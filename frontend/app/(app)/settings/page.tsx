@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { TillPrinterCard } from "@/components/TillPrinterCard";
 import { ReceiptPreview } from "@/components/ReceiptPreview";
+import { ShopAddress } from "@/components/ShopAddress";
+import { PaymentQrCard } from "@/components/PaymentQrCard";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
@@ -97,7 +99,7 @@ export default function SettingsPage() {
         ))}
       </div>
 
-      {tab === "Company" && <CompanyTab settings={settings} />}
+      {tab === "Company" && <div className="flex flex-col gap-4"><CompanyTab settings={settings} /><PaymentQrCard settings={settings} /></div>}
       {tab === "Tax" && <TaxTab settings={settings} />}
       {tab === "Receipt" && <div className="flex flex-col gap-4"><ReceiptTab settings={settings} /><TillPrinterCard /></div>}
       {tab === "Features" && <FeaturesTab settings={settings} />}
@@ -136,6 +138,8 @@ function CompanyTab({ settings }: { settings: ShopSettings }) {
             pincode: form.pincode || "",
             city: form.city || "",
             state: form.state || "",
+            gstNumber: form.gstNumber || "",
+            promptPayId: form.promptPayId || "",
             phone: form.phone || "",
             email: form.email || "",
             currencyCode: form.currencyCode,
@@ -147,26 +151,19 @@ function CompanyTab({ settings }: { settings: ShopSettings }) {
       >
         <Field label={t("settings.company.shopName")} value={form.shopName} onChange={(e) => set("shopName", e.target.value)} />
         <Field label={t("settings.company.legalName")} value={form.legalName ?? ""} onChange={(e) => set("legalName", e.target.value)} />
-        <Field label={t("settings.company.address1")} value={form.address1} onChange={(e) => set("address1", e.target.value)} />
-        <Field label={t("settings.company.address2")} value={form.address2 ?? ""} onChange={(e) => set("address2", e.target.value)} />
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <Field
-              label={t("settings.company.pincode")}
-              value={form.pincode ?? ""}
-              onChange={(e) => set("pincode", e.target.value)}
-              placeholder={t("settings.company.pincodePlaceholder")}
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label={t("settings.company.city")} value={form.city ?? ""} onChange={(e) => set("city", e.target.value)} />
-          <Field label={t("settings.company.state")} value={form.state ?? ""} onChange={(e) => set("state", e.target.value)} />
-        </div>
+        <ShopAddress value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
         <div className="grid grid-cols-2 gap-4">
           <Field label={t("settings.company.phone")} value={form.phone ?? ""} onChange={(e) => set("phone", e.target.value)} />
           <Field label={t("settings.company.email")} value={form.email ?? ""} onChange={(e) => set("email", e.target.value)} />
         </div>
+        <Field
+          label={t("settings.company.promptPay")}
+          value={form.promptPayId ?? ""}
+          maxLength={15}
+          inputMode="numeric"
+          placeholder="08XXXXXXXX"
+          onChange={(e) => set("promptPayId", e.target.value.replace(/\D/g, ""))}
+        />
         <div className="grid grid-cols-2 gap-4">
           <Select
             label={t("settings.company.currency")}
@@ -243,6 +240,7 @@ function TaxTab({ settings }: { settings: ShopSettings }) {
                 gstEnabled: form.gstEnabled,
                 showGst: form.showGst,
                 gstNumber: form.gstNumber || "",
+            promptPayId: form.promptPayId || "",
                 defaultTaxRate: form.defaultTaxRate,
               })
             }

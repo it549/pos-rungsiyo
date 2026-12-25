@@ -23,7 +23,7 @@ import { useTranslation } from "@/components/I18nProvider";
 import type { Customer } from "@/lib/types";
 import { queryKeys } from "@/lib/queryKeys";
 
-type Form = { name: string; phone: string; email?: string; gstin?: string };
+type Form = { name: string; phone?: string; email?: string; gstin?: string; address?: string };
 
 export default function CustomersPage() {
   const [search, setSearch] = useState("");
@@ -39,9 +39,10 @@ export default function CustomersPage() {
     () =>
       z.object({
         name: z.string().trim().min(1, t("customers.errNameRequired")),
-        phone: z.string().trim().min(3, t("customers.errPhoneRequired")),
+        phone: z.string().trim().optional(),
         email: z.string().trim().optional(),
         gstin: z.string().trim().toUpperCase().optional(),
+        address: z.string().trim().optional(),
       }),
     [t]
   );
@@ -110,9 +111,10 @@ export default function CustomersPage() {
         <Card className="p-6">
           <form onSubmit={handleSubmit(onCreate)} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label={t("customers.name")} error={errors.name?.message} {...register("name")} />
-            <Field label={t("customers.phone")} error={errors.phone?.message} {...register("phone")} />
+            <Field label={t("customers.phoneOptional")} {...register("phone")} />
             <Field label={t("customers.emailOptional")} {...register("email")} />
             {shop?.gstEnabled && <Field label={t("customers.gstinOptional")} {...register("gstin")} />}
+            <div className="sm:col-span-3"><Field label={t("customers.address")} className="w-full" {...register("address")} /></div>
             <div className="flex items-end gap-2 sm:col-span-3">
               <Button type="submit" disabled={isSubmitting}>{t("customers.saveCustomer")}</Button>
               <Button type="button" variant="ghost" onClick={() => setShowForm(false)}>

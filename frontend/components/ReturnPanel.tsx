@@ -32,7 +32,7 @@ interface Props {
   /** Called once a bill is found, so the checkout page can attach the same
    * customer without a separate phone lookup — needed for the "Store
    * credit" refund option and "Use store credit" to become available. */
-  onInvoiceFound?: (info: { customerPhone: string | null; customerName: string }) => void;
+  onInvoiceFound?: (customerId: number | null) => void;
 }
 
 export function ReturnPanel({ sym, drafted, onAdd, onInvoiceFound }: Props) {
@@ -76,7 +76,7 @@ export function ReturnPanel({ sym, drafted, onAdd, onInvoiceFound }: Props) {
       if (next.length === 0) show(t("return.allReturned"), "info");
       setInvoice(full);
       setRows(next);
-      onInvoiceFound?.({ customerPhone: full.customerPhone, customerName: full.customerName });
+      onInvoiceFound?.(full.customerId);
     } catch (err) {
       show(err instanceof ApiError ? err.message : t("return.lookupFailed"), "error");
     } finally {

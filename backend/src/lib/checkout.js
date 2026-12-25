@@ -10,10 +10,14 @@ const { getSettings } = require('./settings');
 const { lacksStock, quantityByProduct } = require('./stock');
 const { netOfSale, allocateTender } = require('./settlement');
 const { httpError } = require('./http');
+const { CASH_SALE } = require('./docLabels');
 const checkoutSchema = z
   .object({
     customerName: z.string().trim().max(200).optional().or(z.literal('')),
     customerPhone: z.string().trim().max(30).optional().or(z.literal('')),
+    customerId: z.number().int().positive().nullish(),
+    customerAddress: z.string().trim().max(500).optional().or(z.literal('')),
+    customerBranch: z.string().trim().regex(/^\d{5}$/).optional().or(z.literal('')),
     items: z
       .array(
         z.object({
@@ -27,7 +31,7 @@ const checkoutSchema = z
       .default([]),
     discountType: z.enum(['percent', 'amount']).nullish(),
     discountValue: z.number().min(0).default(0),
-    paymentMethod: z.enum(['CASH', 'CARD']).default('CASH'),
+    paymentMethod: z.enum(['CASH', 'QR', 'CARD']).default('CASH'),
     amountPaid: z.number().min(0).default(0),
     // Old outstanding due the customer chooses to clear as part of this bill.
     // Added on top of the goods total for what the cashier collects.
@@ -214,11 +218,32 @@ async function planSerials(tx, settings, items, lines) {
 }
 
 async function resolveCustomer(tx, body) {
-  // Match by phone; create if new and a name was given.
-  if (!body.customerPhone) return null;
-  const customer = await tx.customer.findUnique({ where: { phone: body.customerPhone } });
-  if (customer || !body.customerName) return customer;
-  return tx.customer.create({ data: { name: body.customerName, phone: body.customerPhone } });
+  // The customer picked at the till; else match by phone or tax ID, and keep a
+  // new one so the next bill finds it by name.
+  const details = {
+    ...(body.customerGstin ? { gstin: body.customerGstin } : {}),
+    ...(body.customerAddress ? { address: body.customerAddress } : {}),
+    ...(body.customerBranch ? { branchCode: body.customerBranch } : {}),
+  };
+  let customer = null;
+  if (body.customerId) {
+    customer = await tx.customer.findUnique({ where: { id: body.customerId } });
+    if (!customer) throw httpError('Customer not found', 404);
+  } else if (body.customerPhone) {
+    customer = await tx.customer.findUnique({ where: { phone: body.customerPhone } });
+  } else if (body.customerGstin) {
+    customer = await tx.customer.findFirst({
+      where: { gstin: body.customerGstin, OR: [{ branchCode: body.customerBranch || null }, { branchCode: null }] },
+      orderBy: { id: 'asc' },
+    });
+  }
+  if (customer) {
+    // Fill in what the record is missing; never overwrite it from a bill.
+    const missing = Object.fromEntries(Object.entries(details).filter(([key]) => !customer[key]));
+    return Object.keys(missing).length ? tx.customer.update({ where: { id: customer.id }, data: missing }) : customer;
+  }
+  if (!body.customerName || !(body.customerPhone || body.customerGstin)) return null;
+  return tx.customer.create({ data: { name: body.customerName, phone: body.customerPhone || null, ...details } });
 }
 
 function assertDiscountAllowed(user, computed) {
@@ -362,7 +387,7 @@ async function performCheckoutOnce(body, ctx = {}) {
       let duePaidIntent = 0;
       if (body.duePaid > 0) {
         if (!customer) {
-          throw httpError('A customer (with phone number) is required to clear a previous due', 400);
+          throw httpError('Choose a customer to clear a previous due', 400);
         }
         duePaidIntent = round2(Math.min(body.duePaid, customer.totalDue));
       }
@@ -374,7 +399,7 @@ async function performCheckoutOnce(body, ctx = {}) {
       // Paying short of the net payable becomes a new due — needs a customer.
       if (dueAmount > 0 && !customer) {
         throw Object.assign(
-          new Error('A customer (with phone number) is required to record a due/partial-payment amount'),
+          new Error('Choose a customer to record a due/partial-payment amount'),
           { status: 400 }
         );
       }
@@ -385,8 +410,10 @@ async function performCheckoutOnce(body, ctx = {}) {
         data: {
           invoiceNumber,
           customerId: customer?.id ?? null,
-          customerName: body.customerName || customer?.name || 'Walk-in Customer',
-          customerPhone: body.customerPhone || null,
+          customerName: body.customerName || customer?.name || CASH_SALE,
+          customerPhone: body.customerPhone || customer?.phone || null,
+          customerAddress: body.customerAddress || customer?.address || null,
+          customerBranch: body.customerBranch || customer?.branchCode || null,
           subtotal: computed.subtotal,
           discountType: computed.discountType,
           discountValue: computed.discountValue,
@@ -394,7 +421,7 @@ async function performCheckoutOnce(body, ctx = {}) {
           taxAmount: computed.taxAmount,
           totalAmount: computed.totalAmount,
           paymentMethod,
-          customerGstin: body.customerGstin || null,
+          customerGstin: body.customerGstin || customer?.gstin || null,
           amountPaid,
           changeDue,
           dueAmount,

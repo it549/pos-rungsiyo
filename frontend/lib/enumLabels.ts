@@ -10,6 +10,8 @@ export function paymentMethodKey(method: string): TranslationKey | null {
       return "payment.cash";
     case "CARD":
       return "payment.card";
+    case "QR":
+      return "payment.qr";
     case "CREDIT":
       return "payment.credit";
     case "DUE_ADJUST":

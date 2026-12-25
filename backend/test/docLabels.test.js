@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const doc = require('../src/lib/docLabels');
 
 test('docLabels: Thai wording for the stored walk-in name, payment methods and Buddhist-era dates', () => {
-  assert.equal(doc.customerName('Walk-in Customer'), 'ลูกค้าทั่วไป');
+  assert.equal(doc.customerName('Walk-in Customer'), 'ขายเงินสด');
   assert.equal(doc.customerName('สมชาย'), 'สมชาย');
   assert.equal(doc.payment('CASH'), 'เงินสด');
   assert.equal(doc.payment('OTHER'), 'OTHER');

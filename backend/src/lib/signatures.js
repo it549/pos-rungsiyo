@@ -20,14 +20,14 @@ function sniff(buf) {
   return null;
 }
 
-function saveSignature(input) {
-  if (typeof input !== 'string' || input.length === 0) throw httpError('Signature image required', 400);
+function saveSignature(input, label = 'Signature') {
+  if (typeof input !== 'string' || input.length === 0) throw httpError(`${label} image required`, 400);
   const b64 = input.replace(/^data:image\/(png|jpe?g);base64,/i, '');
-  if (b64.length > MAX_BYTES * 1.4) throw httpError('Signature image too large (max 300 KB)', 413);
+  if (b64.length > MAX_BYTES * 1.4) throw httpError(`${label} image too large (max 300 KB)`, 413);
   const buf = Buffer.from(b64, 'base64');
-  if (buf.length === 0 || buf.length > MAX_BYTES) throw httpError('Signature image too large (max 300 KB)', 413);
+  if (buf.length === 0 || buf.length > MAX_BYTES) throw httpError(`${label} image too large (max 300 KB)`, 413);
   const ext = sniff(buf);
-  if (!ext) throw httpError('Signature must be a PNG or JPEG image', 400);
+  if (!ext) throw httpError(`${label} must be a PNG or JPEG image`, 400);
   const name = `${crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32)}.${ext}`;
   fs.mkdirSync(DIR, { recursive: true });
   const file = path.join(DIR, name);

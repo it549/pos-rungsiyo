@@ -15,7 +15,7 @@ import { lookupBarcode } from "@/lib/productLookup";
 import { StockAdjustModal } from "@/components/StockAdjustModal";
 import { BarcodeLabelModal } from "@/components/BarcodeLabelModal";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
-import { PRODUCT_PAGE_SIZE, useDeleteProduct, useProductPage } from "@/hooks/useProducts";
+import { PRODUCT_PAGE_SIZE, useDeleteProduct, useProductPage, type ProductFilters } from "@/hooks/useProducts";
 import { useShopSettings } from "@/hooks/useShopSettings";
 import { useToast } from "@/components/Toast";
 import { useTranslation } from "@/components/I18nProvider";
@@ -25,6 +25,13 @@ import { effectivePrice } from "@/lib/quote";
 import type { Product, ProductLookupResult } from "@/lib/types";
 
 type ModalState = { mode: "add"; initialBarcode?: string; prefill?: ProductLookupResult } | { mode: "edit"; product: Product } | null;
+
+// The first option of each list is "any" and doubles as the list's label.
+const FILTER_OPTIONS = [
+  { key: "status", options: [["", "inventory.filterStatus"], ["on", "inventory.filterOnSale"], ["off", "inventory.filterPaused"]] },
+  { key: "stock", options: [["", "inventory.filterStock"], ["in", "inventory.filterInStock"], ["out", "inventory.filterOutOfStock"]] },
+  { key: "priced", options: [["", "inventory.filterPrice"], ["yes", "inventory.filterPriced"], ["no", "inventory.filterUnpriced"]] },
+] as const;
 
 export default function InventoryPage() {
   const [search, setSearch] = useState("");
@@ -38,7 +45,8 @@ export default function InventoryPage() {
   const canEdit = can(me, "inventory");
   const { data: shop } = useShopSettings();
   const [page, setPage] = useState(0);
-  const { data, isLoading } = useProductPage(search, page);
+  const [filters, setFilters] = useState<ProductFilters>({ status: "", stock: "", priced: "" });
+  const { data, isLoading } = useProductPage(search, page, filters);
   const products = data?.items;
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PRODUCT_PAGE_SIZE));
   // Deleting the last row of the last page would otherwise leave it empty.
@@ -140,6 +148,28 @@ export default function InventoryPage() {
           />
         </div>
 
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {FILTER_OPTIONS.map(({ key, options }) => (
+            <select
+              key={key}
+              value={filters[key]}
+              onChange={(e) => {
+                setFilters((f) => ({ ...f, [key]: e.target.value }) as ProductFilters);
+                setPage(0);
+              }}
+              aria-label={t(options[0][1])}
+              className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
+            >
+              {options.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {t(label)}
+                </option>
+              ))}
+            </select>
+          ))}
+          <span className="ml-auto text-xs text-foreground/50">{t("inventory.found", { count: data?.total ?? 0 })}</span>
+        </div>
+
         {isLoading ? (
           <p className="py-10 text-center text-sm text-foreground/50">{t("inventory.loading")}</p>
         ) : !products || products.length === 0 ? (
@@ -180,6 +210,9 @@ export default function InventoryPage() {
                         >
                           {product.name}
                         </button>
+                        {!product.onSale && (
+                          <span className="ml-1.5 rounded-full bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning">{t("inventory.paused")}</span>
+                        )}
                         {product.unit && <span className="ml-1.5 text-xs text-foreground/40">({product.unit})</span>}
                         {shop?.serialTracking && product.trackSerial && (
                           <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-medium text-brand" title={t("inventory.imeiTitle", { months: product.warrantyMonths })}>

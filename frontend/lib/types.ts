@@ -58,6 +58,7 @@ export interface Product {
   discountValue: number;
   stock: number;
   trackSerial: boolean;
+  onSale: boolean;
   // Photo file name — shown via /api/products/image/<name>.
   imageFile: string | null;
   warrantyMonths: number;

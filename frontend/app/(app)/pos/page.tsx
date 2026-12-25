@@ -76,6 +76,8 @@ export default function PosPage() {
   const [manualQuery, setManualQuery] = useState("");
   const committedQuery = useDebouncedValue(manualQuery.trim(), 200);
   const { data: manualResults } = useProducts(committedQuery);
+  // Paused products stay out of the pick list; a scan of one says why.
+  const sellable = manualResults?.filter((p) => p.onSale) ?? [];
 
   const sym = currencySymbolOf(shop);
   const money = (n: number) => formatMoney(n, sym);
@@ -104,6 +106,10 @@ export default function PosPage() {
   const addToCart = useCallback(
     (product: Product, serial?: string) => {
       setCompletedSale(null);
+      if (!product.onSale) {
+        show(t("pos.paused", { name: product.name }), "error");
+        return;
+      }
       // Most of the catalogue starts unpriced: ask once, save it, then add.
       if (!product.sellingPrice) {
         setPriceFor({ product, serial });
@@ -465,10 +471,10 @@ export default function PosPage() {
               <div className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg">
                 {!manualResults ? (
                   <p className="px-3 py-2.5 text-sm text-foreground/50">{t("pos.searching")}</p>
-                ) : manualResults.length === 0 ? (
+                ) : sellable.length === 0 ? (
                   <p className="px-3 py-2.5 text-sm text-foreground/50">{t("pos.noMatch", { query: committedQuery })}</p>
                 ) : (
-                  manualResults.slice(0, 8).map((p) => {
+                  sellable.slice(0, 8).map((p) => {
                     const outOfStock = p.stock <= 0 && !shop?.allowNegativeStock;
                     return (
                       <button

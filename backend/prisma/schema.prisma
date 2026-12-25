@@ -47,7 +47,7 @@ model ShopSettings {
   receiptFooter  String   @default("ขอบคุณที่ใช้บริการ")
   showGst        Boolean  @default(true)
   autoPrintReceipt Boolean @default(false)
-  // Direct-USB (ESC/POS) printing — see backend/src/lib/escposReceipt.js.
+  // Unused since server-side USB printing was removed; tills print via QZ Tray.
   // Paper width in mm; only 58 or 80 are meaningful (drives the fixed
   // monospace column count for the raw text layout).
   usbPrinterWidth Int @default(80)

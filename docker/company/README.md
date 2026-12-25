@@ -47,9 +47,9 @@ docker compose -f docker/company/docker-compose.yml cp backend:/app/data ./pos-a
 
 ตั้ง `COOKIE_SECURE=true`, `TRUST_PROXY_HOPS=2`, `FRONTEND_ORIGIN=https://<IP>` แล้วเพิ่ม `--profile https`
 
-## เครื่องพิมพ์ USB (Linux)
+## เครื่องพิมพ์ใบเสร็จ
 
-เพิ่ม `-f docker/company/docker-compose.usb.yml` ต่อจากไฟล์หลัก
+พิมพ์ผ่าน QZ Tray บนเครื่องแคชเชียร์ ดู [docs/QZ_TRAY.md](../../docs/QZ_TRAY.md)
 
 ## ห้าม
 

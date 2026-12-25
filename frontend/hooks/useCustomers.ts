@@ -33,7 +33,7 @@ export function useTopDueCustomers(limit = 5) {
 
 export interface CustomerInput {
   name: string;
-  phone: string;
+  phone?: string;
   email?: string;
 }
 

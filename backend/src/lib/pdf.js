@@ -66,6 +66,8 @@ function renderReceipt({ shop, invoice }, height) {
     doc.text(doc_.dateTime(invoice.createdAt || Date.now()));
     doc.text(`เลขที่: ${invoice.invoiceNumber}`);
     doc.text(`ลูกค้า: ${doc_.customerName(invoice.customerName)}${invoice.customerPhone ? ` · ${invoice.customerPhone}` : ''}`);
+    if (invoice.customerAddress) doc.text(invoice.customerAddress);
+    if (invoice.customerGstin) doc.text(doc_.taxIdLine(invoice));
     rule(doc, { dashed: true });
 
     const colName = width * 0.28;

@@ -102,7 +102,7 @@ export default function DashboardPage() {
 
         <ListCard i={6} span="lg:col-span-4" title={t("dashboard.lowInventory")} href="/inventory" empty={t("dashboard.allAbove", { threshold: lowStock?.threshold ?? 5 })} rows={(lowStock?.products ?? []).slice(0, 6).map((p) => ({ k: p.id, a: p.name, b: p.barcode, end: <Badge tone="warn">{t("dashboard.left", { count: Math.round(p.stock * 1000) / 1000 })}</Badge> }))} />
         <ListCard i={7} span="lg:col-span-4" title={t("dashboard.recentInvoices")} href="/sales" empty={t("dashboard.noSales")} rows={(invoices ?? []).slice(0, 6).map((v) => ({ k: v.id, a: v.invoiceNumber, b: v.customerName, end: <span className="tabular text-sm font-semibold">{money(v.totalAmount)}</span> }))} />
-        <ListCard i={8} span="lg:col-span-4" title={t("dashboard.customersWithDues")} href="/customers" empty={t("dashboard.noDues")} rows={(topDue ?? []).map((c) => ({ k: c.id, a: c.name, b: c.phone, end: <Badge tone="bad">{money(c.totalDue)}</Badge> }))} />
+        <ListCard i={8} span="lg:col-span-4" title={t("dashboard.customersWithDues")} href="/customers" empty={t("dashboard.noDues")} rows={(topDue ?? []).map((c) => ({ k: c.id, a: c.name, b: c.phone ?? "", end: <Badge tone="bad">{money(c.totalDue)}</Badge> }))} />
       </div>
 
       <div className="mt-4"><SalesCharts sym={sym} /></div>

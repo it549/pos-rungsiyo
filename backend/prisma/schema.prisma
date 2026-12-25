@@ -153,13 +153,15 @@ model SerialEvent {
 model Customer {
   id            Int       @id @default(autoincrement())
   name          String
-  phone         String    @unique
+  phone         String?   @unique
   email         String?
   totalSpent    Decimal     @default(0) @db.Decimal(14, 2)
   totalDue      Decimal     @default(0) @db.Decimal(14, 2) // outstanding credit ("udhaar") owed by this customer
   creditBalance Decimal     @default(0) @db.Decimal(14, 2) // store credit owed TO the customer (e.g. from a return kept as balance)
   visits        Int       @default(0)
-  gstin         String?
+  gstin         String? // 13-digit tax ID
+  address       String?
+  branchCode    String? // "00000" = head office
   // UID of an NFC loyalty card / tag — tapping it on a USB or phone reader
   // identifies the customer at checkout.
   cardUid       String?   @unique
@@ -187,6 +189,8 @@ model Invoice {
   customerId     Int?
   customerName   String        @default("Walk-in Customer")
   customerPhone  String?
+  customerAddress String?
+  customerBranch  String?
   subtotal       Decimal @db.Decimal(14, 2) // sum of line bases, pre-discount, pre-tax
   discountType   String? // "percent" | "amount"
   discountValue  Decimal         @default(0) @db.Decimal(14, 4)

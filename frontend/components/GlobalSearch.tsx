@@ -11,6 +11,7 @@ import {
   Settings,
   Search,
   CornerDownLeft,
+  Undo2,
 } from "lucide-react";
 import { useTranslation } from "@/components/I18nProvider";
 import { useProducts } from "@/hooks/useProducts";
@@ -21,6 +22,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 const SHORTCUTS = [
   { href: "/dashboard", labelKey: "globalSearch.navDashboard", icon: LayoutDashboard },
   { href: "/pos", labelKey: "globalSearch.navPos", icon: ScanBarcode },
+  { href: "/returns", labelKey: "globalSearch.navReturns", icon: Undo2 },
   { href: "/inventory", labelKey: "globalSearch.navInventory", icon: Package },
   { href: "/customers", labelKey: "globalSearch.navCustomers", icon: Users },
   { href: "/sales", labelKey: "globalSearch.navSales", icon: ReceiptText },

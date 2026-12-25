@@ -28,6 +28,7 @@ import {
   Network,
   MoreHorizontal,
   History,
+  Undo2,
 } from "lucide-react";
 import { clsx } from "clsx";
 import { api } from "@/lib/api";
@@ -54,6 +55,7 @@ type NavItem = { href: string; labelKey: TranslationKey; shortKey?: TranslationK
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard, primary: true },
   { href: "/pos", labelKey: "nav.pos", shortKey: "nav.posShort", icon: ScanBarcode, primary: true },
+  { href: "/returns", labelKey: "nav.returns", icon: Undo2, perm: "returns" },
   { href: "/inventory", labelKey: "nav.inventory", icon: Package, primary: true },
   { href: "/purchasing", labelKey: "nav.purchasing", icon: Truck, perm: "purchasing" },
   { href: "/customers", labelKey: "nav.customers", icon: Users },

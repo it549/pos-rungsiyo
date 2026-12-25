@@ -71,7 +71,7 @@ export interface Product {
 export interface Customer {
   id: number;
   name: string;
-  phone: string;
+  phone: string | null;
   email: string | null;
   totalSpent: number;
   totalDue: number;
@@ -79,6 +79,8 @@ export interface Customer {
   visits: number;
   gstin: string | null;
   cardUid: string | null;
+  address: string | null;
+  branchCode: string | null;
   createdAt: string;
 }
 
@@ -102,6 +104,8 @@ export interface Invoice {
   customerId: number | null;
   customerName: string;
   customerPhone: string | null;
+  customerAddress: string | null;
+  customerBranch: string | null;
   subtotal: number;
   discountType: "percent" | "amount" | null;
   discountValue: number;

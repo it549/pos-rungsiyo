@@ -141,6 +141,8 @@ function buildReceiptHtml({ shop, invoice }) {
       ${esc(dateStr)}<br>
       เลขที่: ${esc(invoice.invoiceNumber)}<br>
       ลูกค้า: ${esc(doc_.customerName(invoice.customerName))}${invoice.customerPhone ? ` · ${esc(invoice.customerPhone)}` : ''}
+      ${invoice.customerAddress ? `<br>${esc(invoice.customerAddress)}` : ''}
+      ${invoice.customerGstin ? `<br>${esc(doc_.taxIdLine(invoice))}` : ''}
     </p>
     <hr class="rule">
     <table>

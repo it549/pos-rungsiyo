@@ -41,6 +41,8 @@ model ShopSettings {
   // Tax / GST
   gstEnabled     Boolean  @default(false)
   gstNumber      String?
+  promptPayId    String? // receives "scan to pay": phone, tax ID or e-wallet
+  paymentQrFile  String? // the bank\'s own QR image; shown instead of a generated one
   defaultTaxRate Float    @default(0)
   // Receipt customisation
   receiptHeader  String?
@@ -197,7 +199,7 @@ model Invoice {
   discountAmount Decimal         @default(0) @db.Decimal(14, 2) // manual discount in currency
   taxAmount      Decimal         @default(0) @db.Decimal(14, 2)
   totalAmount    Decimal @db.Decimal(14, 2) // final payable
-  paymentMethod  String        @default("CASH") // CASH | CARD
+  paymentMethod  String        @default("CASH") // CASH | QR (CARD on older bills)
   amountPaid     Decimal         @default(0) @db.Decimal(14, 2)
   changeDue      Decimal         @default(0) @db.Decimal(14, 2)
   dueAmount      Decimal         @default(0) @db.Decimal(14, 2) // unpaid shortfall added to the customer's running due ("udhaar")

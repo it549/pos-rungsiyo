@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { DISPLAY_CHANNEL, type DisplayState } from "@/lib/display";
 import { useTranslation } from "@/components/I18nProvider";
+import { PromptPayQr } from "@/components/PromptPayQr";
 import { localeOf } from "@/lib/i18n";
 
 // Second-screen display for the customer. Mirrors the cashier's cart via
@@ -55,6 +56,12 @@ export default function CustomerDisplay() {
     };
   }, []);
 
+  // A display opened by link has no login; the same-browser window does.
+  const paymentImage = (name: string) => {
+    const key = new URLSearchParams(window.location.search).get("key");
+    return key ? `/api/display/payment-qr?key=${encodeURIComponent(key)}&v=${name}` : `/api/signatures/${name}`;
+  };
+
   const money = (n: number) => `${s?.symbol ?? ""} ${n.toFixed(2)}`;
   const idle = !s || (s.lines.length === 0 && !s.thankYou);
 
@@ -96,6 +103,19 @@ export default function CustomerDisplay() {
               </li>
             ))}
           </ul>
+          {s!.pay && (
+            <div className="mb-4 flex flex-col items-center gap-2">
+              {s!.pay.payload ? (
+                <PromptPayQr payload={s!.pay.payload} className="w-72 rounded-xl" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={paymentImage(s!.pay.image!)} alt="QR" className="w-72 rounded-xl bg-white" />
+              )}
+              <p className="text-lg text-white/80">
+                {t("display.scanToPay")} {money(s!.pay.amount)}
+              </p>
+            </div>
+          )}
           <footer className="rounded-2xl bg-white/10 p-6">
             {s!.discount > 0 && (
               <p className="tabular flex justify-between text-lg text-white/70">

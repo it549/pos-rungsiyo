@@ -56,13 +56,14 @@ router.get('/top-due', async (req, res) => {
 });
 
 // GET /api/customers/tax-lookup/:taxId?branch=00000 — name and address for a
-// tax ID: our own record first, then the Revenue Department.
+// tax ID: our own record first, then the Revenue Department. ?source=rd skips
+// our records, for forms that need the address in parts.
 router.get('/tax-lookup/:taxId', async (req, res) => {
   const taxId = String(req.params.taxId);
   const branch = String(req.query.branch || '00000').padStart(5, '0');
   if (!/^\d{13}$/.test(taxId) || !/^\d{5}$/.test(branch)) return res.status(400).json({ error: 'Tax ID must be 13 digits' });
 
-  const known = await prisma.customer.findFirst({
+  const known = req.query.source !== 'rd' && await prisma.customer.findFirst({
     where: { gstin: taxId, address: { not: null }, OR: [{ branchCode: branch }, ...(branch === '00000' ? [{ branchCode: null }] : [])] },
     orderBy: { id: 'asc' },
   });

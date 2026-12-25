@@ -36,6 +36,8 @@ export interface ShopSettings {
   lowStockAlert: number;
   allowNegativeStock: boolean;
   pincode: string | null;
+  promptPayId: string | null;
+  paymentQrFile: string | null;
   signatureFile: string | null;
   signatoryName: string | null;
   invoiceLayout: "receipt" | "a4";
@@ -112,7 +114,7 @@ export interface Invoice {
   discountAmount: number;
   taxAmount: number;
   totalAmount: number;
-  paymentMethod: "CASH" | "CARD";
+  paymentMethod: PaymentMethod;
   amountPaid: number;
   changeDue: number;
   dueAmount: number;
@@ -133,7 +135,7 @@ export interface CartItem {
   serials?: string[];
 }
 
-export type PaymentMethod = "CASH" | "CARD";
+export type PaymentMethod = "CASH" | "QR" | "CARD";
 
 export type RefundMethod = "CASH" | "CARD" | "DUE_ADJUST";
 

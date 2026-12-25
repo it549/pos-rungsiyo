@@ -30,6 +30,7 @@ const fields = {
   gstEnabled: z.boolean(),
   gstNumber: z.string().trim().max(20).optional().or(z.literal('')),
   defaultTaxRate: z.number().min(0).max(100),
+  promptPayId: z.string().trim().regex(/^(0\d{9}|\d{13}|\d{15})$/, 'PromptPay ID: phone, tax ID or e-wallet number').optional().or(z.literal('')),
   receiptHeader: z.string().trim().max(200).optional().or(z.literal('')),
   receiptFooter: z.string().trim().max(200),
   showGst: z.boolean(),
@@ -152,5 +153,22 @@ router.delete('/signature', requireAuth, requireAdmin, requirePasswordConfirm, a
   await audit(prisma, req, 'SETTINGS_CHANGED', 'ShopSettings', existing.id, { reason: 'signature removed' });
   res.status(204).end();
 });
+
+// PUT /api/settings/payment-qr — the bank's "receive money" QR image shown for
+// scan-to-pay. Changing where customers send money needs the password again.
+async function setPaymentQr(req, res, file) {
+  const existing = await getSettings();
+  if (!existing) return res.status(404).json({ error: 'No shop settings' });
+  try {
+    const paymentQrFile = file();
+    await prisma.shopSettings.update({ where: { id: existing.id }, data: { paymentQrFile } });
+    await audit(prisma, req, 'SETTINGS_CHANGED', 'ShopSettings', existing.id, { reason: paymentQrFile ? 'payment QR uploaded' : 'payment QR removed' });
+    res.json({ paymentQrFile });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+}
+router.put('/payment-qr', requireAuth, requireAdmin, requirePasswordConfirm, (req, res) => setPaymentQr(req, res, () => saveSignature(req.body?.image, 'QR')));
+router.delete('/payment-qr', requireAuth, requireAdmin, requirePasswordConfirm, (req, res) => setPaymentQr(req, res, () => null));
 
 module.exports = router;

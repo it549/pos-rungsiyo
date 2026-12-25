@@ -15,7 +15,8 @@ test('the Revenue Department reply becomes a name and an address', () => {
     titleName: 'บริษัท', Name: 'ตัวอย่าง จำกัด', Surname: '-', BranchNumber: 0, HouseNumber: '1', FloorNumber: '2', VillageName: '-',
     StreetName: 'สีลม', Thambol: 'สีลม', Amphur: 'บางรัก', Province: 'กรุงเทพมหานคร', PostCode: '10500',
   }));
-  assert.deepEqual(found, { name: 'บริษัท ตัวอย่าง จำกัด', address: '1 ชั้น 2 ถนนสีลม แขวงสีลม เขตบางรัก กรุงเทพมหานคร 10500', branchCode: '00000' });
+  assert.deepEqual([found.name, found.address, found.branchCode], ['บริษัท ตัวอย่าง จำกัด', '1 ชั้น 2 ถนนสีลม แขวงสีลม เขตบางรัก กรุงเทพมหานคร 10500', '00000']);
+  assert.deepEqual(found.parts, { line1: '1 ชั้น 2 ถนนสีลม', subdistrict: 'แขวงสีลม', district: 'เขตบางรัก', province: 'กรุงเทพมหานคร', postcode: '10500' });
   assert.match(parseReply(reply({ Name: 'ก', Province: 'เชียงใหม่', Amphur: 'เมือง' })).address, /อำเภอเมือง จังหวัดเชียงใหม่/);
   assert.equal(parseReply(reply({})), null);
   assert.equal(taxIdLine({ customerGstin: '1234567890123', customerBranch: '00002' }), 'เลขประจำตัวผู้เสียภาษี 1234567890123 (สาขาที่ 00002)');
@@ -47,6 +48,9 @@ test('a tax bill keeps the customer for next time; no customer means a cash sale
   assert.deepEqual([again.customerName, again.customerGstin, again.customerBranch], ['บริษัท ตัวอย่าง จำกัด', '1234567890123', '00000']);
   assert.equal((await sell(company)).customerId, saved.id);
   assert.equal((await boss.get(`/api/customers/${saved.id}`)).data.name, saved.name);
+  const areas = (await boss.get('/api/postcodes/10500')).data;
+  assert.ok(areas.some((a) => a.subdistrict === 'แขวงสีลม' && a.district === 'เขตบางรัก' && a.province === 'กรุงเทพมหานคร'));
+  assert.deepEqual((await boss.get('/api/postcodes/constructor')).data, []);
   // Two companies without a phone must not collide on the unique column.
   assert.equal((await boss.post('/api/customers', { name: 'No phone', phone: '' })).status, 201);
 });

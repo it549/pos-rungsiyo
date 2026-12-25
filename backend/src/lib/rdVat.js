@@ -26,7 +26,7 @@ function parseReply(xml) {
   const province = get('Province');
   const bangkok = province.startsWith('กรุงเทพ');
   const part = (label, key) => (get(key) ? `${label}${get(key)}` : '');
-  const address = [
+  const line1 = [
     get('HouseNumber'),
     part('อาคาร', 'BuildingName'),
     part('ชั้น ', 'FloorNumber'),
@@ -35,18 +35,23 @@ function parseReply(xml) {
     part('หมู่ ', 'MooNumber'),
     part('ซอย', 'SoiName'),
     part('ถนน', 'StreetName'),
-    part(bangkok ? 'แขวง' : 'ตำบล', 'Thambol'),
-    part(bangkok ? 'เขต' : 'อำเภอ', 'Amphur'),
-    bangkok ? province : part('จังหวัด', 'Province'),
-    get('PostCode'),
   ]
     .filter(Boolean)
     .join(' ');
+  const parts = {
+    line1,
+    subdistrict: part(bangkok ? 'แขวง' : 'ตำบล', 'Thambol'),
+    district: part(bangkok ? 'เขต' : 'อำเภอ', 'Amphur'),
+    province: bangkok ? province : part('จังหวัด', 'Province'),
+    postcode: get('PostCode'),
+  };
+  const address = Object.values(parts).filter(Boolean).join(' ');
 
   return {
     // "บริษัท" reads with a space, "นาย"/"นางสาว" without.
     name: !title || name.startsWith(title) ? name : `${title}${/^(บริษัท|ธนาคาร|ห้างหุ้นส่วน)/.test(title) ? ' ' : ''}${name}`,
     address,
+    parts,
     branchCode: String(Number(get('BranchNumber')) || 0).padStart(5, '0'),
   };
 }

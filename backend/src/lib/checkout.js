@@ -31,7 +31,7 @@ const checkoutSchema = z
       .default([]),
     discountType: z.enum(['percent', 'amount']).nullish(),
     discountValue: z.number().min(0).default(0),
-    paymentMethod: z.enum(['CASH', 'CARD']).default('CASH'),
+    paymentMethod: z.enum(['CASH', 'QR', 'CARD']).default('CASH'),
     amountPaid: z.number().min(0).default(0),
     // Old outstanding due the customer chooses to clear as part of this bill.
     // Added on top of the goods total for what the cashier collects.

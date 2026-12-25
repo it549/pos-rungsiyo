@@ -12,6 +12,8 @@ const fs = require('fs');
 const path = require('path');
 const rateLimit = require('express-rate-limit');
 const { requireAuth } = require('../middleware/auth');
+const { getSettings } = require('../lib/settings');
+const { readSignature } = require('../lib/signatures');
 
 const router = express.Router();
 const KEY_FILE = path.join(require('../lib/dataDir').DATA_DIR, 'display-key');
@@ -66,6 +68,17 @@ router.get('/state', pollLimiter, (req, res) => {
   if (vid) viewers.set(vid, Date.now());
   if (Number(req.query.since) === current.seq) return res.json({ seq: current.seq, changed: false });
   res.json({ seq: current.seq, changed: true, state: current.state });
+});
+
+// The uploaded payment QR, for a display that has no login.
+router.get('/payment-qr', pollLimiter, async (req, res) => {
+  if (!keyOk(req.query.key)) return res.status(403).json({ error: 'Invalid display link' });
+  const name = (await getSettings())?.paymentQrFile;
+  const image = readSignature(name);
+  if (!image) return res.status(404).json({ error: 'Not found' });
+  res.type(name.endsWith('.png') ? 'image/png' : 'image/jpeg');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.send(image);
 });
 
 module.exports = router;

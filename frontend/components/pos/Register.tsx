@@ -29,6 +29,9 @@ import { SerialPrompt } from "@/components/pos/SerialPrompt";
 import { PricePrompt } from "@/components/pos/PricePrompt";
 import { CustomerDisplayLink } from "@/components/pos/CustomerDisplayLink";
 import { paymentMethodKey } from "@/lib/enumLabels";
+import Link from "next/link";
+import { PromptPayQr } from "@/components/PromptPayQr";
+import { isPromptPayId, promptPayPayload } from "@/lib/promptpay";
 import type { CartItem, Customer, Invoice, PaymentMethod, Product } from "@/lib/types";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { settleBill } from "@/lib/settle";
@@ -313,6 +316,13 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
     }
   }
 
+  const promptPayId = shop?.promptPayId ?? "";
+  // An uploaded bank QR wins over the generated PromptPay one.
+  const qrImage = shop?.paymentQrFile ?? "";
+  const scanning = paymentMethod === "QR" && collectTotal > 0;
+  const qrPayload = scanning && !qrImage && isPromptPayId(promptPayId) ? promptPayPayload(promptPayId, collectTotal) : null;
+  const shownImage = scanning ? qrImage : "";
+
   // Mirror the cart to the customer-facing display window (if one is open).
   useEffect(() => {
     postDisplay({
@@ -324,8 +334,9 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
       tax: quote.taxAmount,
       total: quote.total,
       thankYou: cart.length === 0 && !!completedSale,
+      ...(qrPayload || shownImage ? { pay: { ...(qrPayload ? { payload: qrPayload } : { image: shownImage }), amount: collectTotal } } : {}),
     });
-  }, [cart, quote, shop?.shopName, sym, completedSale]);
+  }, [cart, quote, shop?.shopName, sym, completedSale, qrPayload, shownImage, collectTotal]);
 
 
   return (
@@ -695,7 +706,7 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
 
             <h2 className="mt-2 text-base font-semibold text-foreground">{t("pos.payment")}</h2>
             <div className="grid grid-cols-2 gap-2">
-              {(["CASH", "CARD"] as PaymentMethod[]).map((m) => (
+              {(["CASH", "QR"] as PaymentMethod[]).map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -715,6 +726,30 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
                 </button>
               ))}
             </div>
+            {paymentMethod === "QR" &&
+              (shownImage ? (
+                <div className="flex flex-col items-center gap-2 rounded-lg border border-border p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/signatures/${shownImage}`} alt="QR" className="w-52 rounded-md bg-white" />
+                  <p className="tabular text-2xl font-semibold text-foreground">{money(collectTotal)}</p>
+                  <p className="text-center text-xs text-foreground/60">{t("pos.qrTypeAmount")}</p>
+                </div>
+              ) : !qrImage && !isPromptPayId(promptPayId) ? (
+                <p className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
+                  {t("pos.qrNotSet")}{" "}
+                  <Link href="/settings" className="font-medium underline">
+                    {t("nav.settings")}
+                  </Link>
+                </p>
+              ) : qrPayload ? (
+                <div className="flex flex-col items-center gap-2 rounded-lg border border-border p-3">
+                  <PromptPayQr payload={qrPayload} className="w-52 rounded-md" />
+                  <p className="tabular text-2xl font-semibold text-foreground">{money(collectTotal)}</p>
+                  <p className="text-center text-xs text-foreground/60">{t("pos.qrCheck", { id: promptPayId })}</p>
+                </div>
+              ) : (
+                <p className="text-sm text-foreground/50">{t("pos.qrNoAmount")}</p>
+              ))}
             {paymentMethod === "CASH" && (
               <div className="flex items-end gap-2">
                 <div className="flex-1">

@@ -4,7 +4,7 @@ const FOOTER = 'ขอบคุณที่ใช้บริการ';
 // The name on a bill with no customer picked.
 const CASH_SALE = 'ขายเงินสด';
 
-const PAYMENT = { CASH: 'เงินสด', CARD: 'บัตร' };
+const PAYMENT = { CASH: 'เงินสด', CARD: 'บัตร', QR: 'สแกนจ่าย' };
 const payment = (method) => PAYMENT[method] || method;
 
 // Older bills stored an English placeholder.

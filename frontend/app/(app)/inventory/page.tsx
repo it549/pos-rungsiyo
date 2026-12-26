@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Barcode as BarcodeIcon, FileUp, Globe, ImageIcon, PackagePlus, Pencil, Plus, ScanBarcode, Search, Tag, Trash2 } from "lucide-react";
+import { Barcode as BarcodeIcon, FileUp, Globe, ImageIcon, PackagePlus, Pencil, Plus, Printer, ScanBarcode, Search, Tag, Trash2 } from "lucide-react";
+import { AssignBarcodeModal } from "@/components/AssignBarcodeModal";
 import { BulkImportPanel } from "@/components/BulkImportPanel";
 import { PriceImportPanel } from "@/components/PriceImportPanel";
 import { can } from "@/lib/perm";
@@ -14,6 +15,7 @@ import { productImageSrc } from "@/lib/productImage";
 import { lookupBarcode } from "@/lib/productLookup";
 import { StockAdjustModal } from "@/components/StockAdjustModal";
 import { BarcodeLabelModal } from "@/components/BarcodeLabelModal";
+import { BatchLabelModal } from "@/components/BatchLabelModal";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
 import { PRODUCT_PAGE_SIZE, useDeleteProduct, useProductPage, type ProductFilters } from "@/hooks/useProducts";
 import { useShopSettings } from "@/hooks/useShopSettings";
@@ -38,9 +40,13 @@ export default function InventoryPage() {
   const [modal, setModal] = useState<ModalState>(null);
   const [stockTarget, setStockTarget] = useState<Product | null>(null);
   const [labelTarget, setLabelTarget] = useState<Product | null>(null);
+  // Kept across pages and searches, to print their labels in one go.
+  const [selected, setSelected] = useState<Map<number, Product>>(new Map());
+  const [batchOpen, setBatchOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [pricesOpen, setPricesOpen] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(false);
+  const [unknownCode, setUnknownCode] = useState<string | null>(null);
   const { data: me } = useMe();
   const canEdit = can(me, "inventory");
   const { data: shop } = useShopSettings();
@@ -58,40 +64,66 @@ export default function InventoryPage() {
   const sym = currencySymbolOf(shop);
   const money = (n: number) => formatMoney(n, sym);
   const lowStockThreshold = shop?.lowStockAlert ?? 5;
+  const pageSelected = !!products?.length && products.every((p) => selected.has(p.id));
+
+  function setTicked(items: Product[], ticked: boolean) {
+    setSelected((current) => {
+      const next = new Map(current);
+      for (const item of items) {
+        if (ticked) next.set(item.id, item);
+        else next.delete(item.id);
+      }
+      return next;
+    });
+  }
+
+  const unselect = (id: number) =>
+    setSelected((current) => {
+      const next = new Map(current);
+      next.delete(id);
+      return next;
+    });
 
   const handleScan = useCallback(
     async (code: string) => {
       try {
-        const product = await api.get<Product>(`/products/barcode/${encodeURIComponent(code)}`);
+        const { product } = await api.get<{ product: Product }>(`/products/scan/${encodeURIComponent(code)}`);
         setModal({ mode: "edit", product });
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
-          // Not in the catalog: try the online databases (first answer wins, so
-          // this is quick) and open the form pre-filled for review. Any failure
-          // just opens the empty form for this barcode.
-          try {
-            const found = await lookupBarcode(code);
-            if (found) {
-              show(t("inventory.detailsFilled", { source: found.source }), "success");
-              setModal({ mode: "add", initialBarcode: code, prefill: found });
-              return;
-            }
-          } catch {
-            // offline / database down — manual entry below
-          }
-          setModal({ mode: "add", initialBarcode: code });
+          if (canEdit) setUnknownCode(code);
+          else show(t("assignBarcode.notFound", { barcode: code }), "error");
         } else show(t("inventory.barcodeFailed"), "error");
       }
     },
-    [show, t]
+    [canEdit, show, t]
   );
 
-  useBarcodeScanner({ onScan: handleScan, enabled: modal === null && stockTarget === null && !importOpen && !pricesOpen && !lookupOpen });
+  // Not in the catalog: try the online databases (first answer wins, so this is
+  // quick) and open the form pre-filled for review. Any failure just opens the
+  // empty form for this barcode.
+  async function addNew(code: string) {
+    setUnknownCode(null);
+    try {
+      const found = await lookupBarcode(code);
+      if (found) {
+        show(t("inventory.detailsFilled", { source: found.source }), "success");
+        setModal({ mode: "add", initialBarcode: code, prefill: found });
+        return;
+      }
+    } catch {
+      // offline / database down — manual entry below
+    }
+    setModal({ mode: "add", initialBarcode: code });
+  }
+
+  useBarcodeScanner({ onScan: handleScan, enabled: unknownCode === null && !batchOpen && modal === null && stockTarget === null && !importOpen && !pricesOpen && !lookupOpen });
 
   async function handleDelete(product: Product) {
     if (!window.confirm(t("inventory.confirmDelete", { name: product.name }))) return;
     try {
       await deleteProduct.mutateAsync(product.id);
+      unselect(product.id);
       show(t("inventory.deleted"), "success");
     } catch (err) {
       show(err instanceof ApiError ? err.message : t("inventory.deleteFailed"), "error");
@@ -170,6 +202,19 @@ export default function InventoryPage() {
           <span className="ml-auto text-xs text-foreground/50">{t("inventory.found", { count: data?.total ?? 0 })}</span>
         </div>
 
+        {selected.size > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-brand-soft px-3 py-2 text-sm">
+            <span className="font-medium text-brand">{t("inventory.selected", { count: selected.size })}</span>
+            <Button onClick={() => setBatchOpen(true)}>
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              {t("inventory.printLabels")}
+            </Button>
+            <Button variant="secondary" onClick={() => setSelected(new Map())}>
+              {t("inventory.clearSelection")}
+            </Button>
+          </div>
+        )}
+
         {isLoading ? (
           <p className="py-10 text-center text-sm text-foreground/50">{t("inventory.loading")}</p>
         ) : !products || products.length === 0 ? (
@@ -179,6 +224,15 @@ export default function InventoryPage() {
             <table className="w-full min-w-max text-left text-sm">
               <thead>
                 <tr className="text-xs uppercase text-foreground/50">
+                  <th className="w-8 py-2 pr-2">
+                    <input
+                      type="checkbox"
+                      checked={pageSelected}
+                      onChange={(e) => setTicked(products, e.target.checked)}
+                      aria-label={t("inventory.selectPage")}
+                      className="h-4 w-4 accent-brand"
+                    />
+                  </th>
                   <th className="py-2 pr-4">{t("inventory.colProduct")}</th>
                   <th className="py-2 pr-4">{t("inventory.colBarcode")}</th>
                   <th className="py-2 pr-4">{t("inventory.colCategory")}</th>
@@ -194,6 +248,15 @@ export default function InventoryPage() {
                   const low = product.stock <= lowStockThreshold;
                   return (
                     <tr key={product.id}>
+                      <td className="py-2.5 pr-2">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(product.id)}
+                          onChange={(e) => setTicked([product], e.target.checked)}
+                          aria-label={t("inventory.selectProduct", { name: product.name })}
+                          className="h-4 w-4 accent-brand"
+                        />
+                      </td>
                       <td className="py-2.5 pr-4">
                         <span className="mr-2.5 inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-muted align-middle">
                           {product.imageFile ? (
@@ -335,8 +398,10 @@ export default function InventoryPage() {
           }}
         />
       )}
+      {unknownCode !== null && <AssignBarcodeModal code={unknownCode} onClose={() => setUnknownCode(null)} onAddNew={() => addNew(unknownCode)} />}
       {stockTarget && <StockAdjustModal product={stockTarget} onClose={() => setStockTarget(null)} />}
       {labelTarget && <BarcodeLabelModal product={labelTarget} onClose={() => setLabelTarget(null)} />}
+      {batchOpen && <BatchLabelModal products={[...selected.values()]} onRemove={unselect} onClose={() => setBatchOpen(false)} />}
     </div>
   );
 }

@@ -54,7 +54,7 @@ const createSchema = z.object({
   defaultTaxRate: fields.defaultTaxRate.default(0),
   receiptFooter: fields.receiptFooter.default('ขอบคุณที่ใช้บริการ'),
   showGst: fields.showGst.default(true),
-  autoPrintReceipt: fields.autoPrintReceipt.default(false),
+  autoPrintReceipt: fields.autoPrintReceipt.default(true),
   usbPrinterWidth: fields.usbPrinterWidth.default(80),
   autoPrintMethod: fields.autoPrintMethod.default('browser'),
   lowStockAlert: fields.lowStockAlert.default(5),

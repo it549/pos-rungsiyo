@@ -79,3 +79,12 @@ export async function testSlipViaQz() {
   await send([{ type: "pixel", format: "html", flavor: "plain", data: html }], { units: "mm", margins: 0 });
 }
 
+
+// Labels for products with no barcode of their own, printed on receipt paper.
+export async function printLabelViaQz(label: HTMLCanvasElement, copies: number) {
+  const data = label.toDataURL("image/png").split(",")[1];
+  await send([{ type: "pixel", format: "image", flavor: "base64", data }], {
+    units: "mm", margins: 0, copies, scaleContent: true, interpolation: "nearest-neighbor",
+    size: { width: label.width / 8, height: label.height / 8 },
+  });
+}

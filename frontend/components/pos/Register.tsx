@@ -66,8 +66,6 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
   const [returnLines, setReturnLines] = useState<ReturnDraftLine[]>([]);
   const [refundMode, setRefundMode] = useState<"CASH" | "CREDIT">("CASH");
   const [useCredit, setUseCredit] = useState(false);
-  const [discountType, setDiscountType] = useState<"percent" | "amount" | null>(null);
-  const [discountValue, setDiscountValue] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [displayLinkOpen, setDisplayLinkOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -89,8 +87,8 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
   const money = (n: number) => formatMoney(n, sym);
 
   const quote = useMemo(
-    () => quoteSale({ cart, discountType, discountValue, settings: shop }),
-    [cart, discountType, discountValue, shop]
+    () => quoteSale({ cart, discountType: null, discountValue: 0, settings: shop }),
+    [cart, shop]
   );
 
   // Old due the cashier is folding into this bill (capped at what's owed).
@@ -193,8 +191,6 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
     setReturnLines([]);
     setRefundMode("CASH");
     setUseCredit(false);
-    setDiscountType(null);
-    setDiscountValue(0);
     setPaymentMethod("CASH");
     setAmountPaid("");
   };
@@ -230,8 +226,8 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
           customerPhone: customer?.phone ?? "",
           customerAddress: buyer.address.trim(),
           items: cart.map((item) => ({ productId: item.product.id, quantity: item.quantity, ...(item.serials?.length ? { serials: item.serials } : {}) })),
-          discountType,
-          discountValue: Number(discountValue) || 0,
+          discountType: null,
+          discountValue: 0,
           paymentMethod,
           amountPaid: paymentMethod === "CASH" ? Number(amountPaid) || 0 : 0,
           ...(shop?.gstEnabled && buyer.taxId ? { customerGstin: buyer.taxId, customerBranch: buyer.branch.padStart(5, "0") } : {}),
@@ -279,7 +275,7 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
       setIsCheckingOut(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buyer, shop?.gstEnabled, cart, returnLines, refundMode, creditUse, discountType, discountValue, paymentMethod, amountPaid, dueToClear, canFinalize, isCheckingOut, queryClient, show, withPasswordConfirm, shop?.autoPrintReceipt, t]);
+  }, [buyer, shop?.gstEnabled, cart, returnLines, refundMode, creditUse, paymentMethod, amountPaid, dueToClear, canFinalize, isCheckingOut, queryClient, show, withPasswordConfirm, shop?.autoPrintReceipt, t]);
 
   useBarcodeScanner({
     onScan: handleScan,
@@ -668,34 +664,9 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
         <div className="flex flex-col gap-4">
           <CustomerCard value={buyer} onChange={changeBuyer} showTax={!!shop?.gstEnabled} />
 
-          {/* Discount + payment */}
+          {/* Payment */}
           <Card className="flex flex-col gap-3 p-5">
-            <h2 className="text-base font-semibold text-foreground">{t("pos.discount")}</h2>
-            <div className="flex gap-2">
-              <select
-                aria-label={t("pos.discountTypeAria")}
-                value={discountType ?? ""}
-                onChange={(e) => setDiscountType((e.target.value || null) as "percent" | "amount" | null)}
-                className="rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground"
-              >
-                <option value="">{t("pos.none")}</option>
-                <option value="percent">%</option>
-                <option value="amount">{sym}</option>
-              </select>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                disabled={!discountType}
-                value={discountValue || ""}
-                onChange={(e) => setDiscountValue(Number(e.target.value) || 0)}
-                placeholder={t("pos.discountValuePlaceholder")}
-                aria-label={t("pos.discountValueAria")}
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground disabled:opacity-50"
-              />
-            </div>
-
-            <h2 className="mt-2 text-base font-semibold text-foreground">{t("pos.payment")}</h2>
+            <h2 className="text-base font-semibold text-foreground">{t("pos.payment")}</h2>
             <div className="grid grid-cols-2 gap-2">
               {(["CASH", "QR"] as PaymentMethod[]).map((m) => (
                 <button

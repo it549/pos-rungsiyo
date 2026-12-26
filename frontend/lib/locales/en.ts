@@ -779,7 +779,7 @@ export const en = {
   "display.invalidLink": "This display link is not valid. Open the link again from the POS \u201cCustomer display\u201d button.",
   "display.thankYou": "Thank you!",
   "display.visitAgain": "Please visit again.",
-  "display.hello": "Hello \ud83d\udc4b — your items will appear here.",
+  "display.hello": "Your items will appear here",
   "display.items": "Items",
   "display.discount": "Discount",
   "display.gstIncluded": "VAT (included)",

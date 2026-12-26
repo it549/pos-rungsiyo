@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { ScanDetector, routeKey } from "@/lib/scanDetector";
+import { fromThaiLayout } from "@/lib/thaiKeys";
 
 // Keyboard-wedge (USB / Bluetooth HID) scanner support. All timing rules live
 // in lib/scanDetector.ts; this hook only wires it to window keydown events.
@@ -65,7 +66,8 @@ export function useBarcodeScanner({ onScan, onManualEnter, enabled = true }: Use
       }
       if (scanned !== null) {
         stripFromField(event.target, scanned);
-        onScanRef.current(scanned);
+        // Works whichever language the keyboard is set to.
+        onScanRef.current(fromThaiLayout(scanned));
       }
     }
 

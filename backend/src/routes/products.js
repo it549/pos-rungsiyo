@@ -123,7 +123,8 @@ const FILTERS = {
 router.get('/', async (req, res) => {
   const q = (req.query.q || '').toString().trim();
   const and = Object.entries(FILTERS).flatMap(([key, options]) => (Object.hasOwn(options, req.query[key]) ? [options[req.query[key]]] : []));
-  if (q) and.push({ OR: ['name', 'barcode', 'sku', 'category'].map((field) => ({ [field]: { contains: q, mode: 'insensitive' } })) });
+  // Every word must appear somewhere, in any order.
+  for (const word of q.split(/\s+/).filter(Boolean)) and.push({ OR: ['name', 'barcode', 'sku', 'category'].map((field) => ({ [field]: { contains: word, mode: 'insensitive' } })) });
   const where = and.length ? { AND: and } : undefined;
   // The total lets a screen page through more rows than one response holds.
   res.set('X-Total-Count', String(await prisma.product.count({ where })));
@@ -307,6 +308,10 @@ router.put('/:id', requirePerm('inventory'), async (req, res) => {
   } catch (err) {
     return res.status(err.status || 400).json({ error: err.message });
   }
+  if (data.barcode) {
+    const other = await prisma.product.findUnique({ where: { barcode: data.barcode } });
+    if (other && other.id !== id) return res.status(409).json({ error: 'Barcode already exists', product: productFor(req.user, other) });
+  }
   try {
     const product = await prisma.$transaction(async (tx) => {
       const before = await tx.product.findUnique({ where: { id } });
@@ -315,6 +320,8 @@ router.put('/:id', requirePerm('inventory'), async (req, res) => {
       if (price) await audit(tx, req, 'PRICE_CHANGED', 'Product', id, price);
       const stock = changes(before, row, ['stock']);
       if (stock) await audit(tx, req, 'STOCK_ADJUSTED', 'Product', id, stock);
+      const barcode = changes(before, row, ['barcode']);
+      if (barcode) await audit(tx, req, 'BARCODE_CHANGED', 'Product', id, barcode);
       return row;
     });
     res.json(product);

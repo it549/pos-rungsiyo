@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera, Minus, Plus, ScanBarcode, Trash2, Search, Star, CheckCircle2, X, Monitor, Scale, Hash, Volume2, VolumeX } from "lucide-react";
+import { Camera, Minus, Plus, ScanBarcode, Trash2, CheckCircle2, Monitor, Scale, Hash, Volume2, VolumeX } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -11,7 +11,8 @@ import { ReceiptActions } from "@/components/ReceiptActions";
 import { ReturnPanel, type ReturnDraftLine } from "@/components/ReturnPanel";
 import { CameraScannerModal } from "@/components/CameraScannerModal";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
-import { useProducts } from "@/hooks/useProducts";
+import { ProductPicker, focusPicker } from "@/components/pos/ProductPicker";
+import { parseQuickAdd } from "@/lib/quickAdd";
 import { useShopSettings } from "@/hooks/useShopSettings";
 import { useToast } from "@/components/Toast";
 import { useTranslation } from "@/components/I18nProvider";
@@ -33,13 +34,14 @@ import Link from "next/link";
 import { PromptPayQr } from "@/components/PromptPayQr";
 import { isPromptPayId, promptPayPayload } from "@/lib/promptpay";
 import type { CartItem, Customer, Invoice, PaymentMethod, Product } from "@/lib/types";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { settleBill } from "@/lib/settle";
 import { queryKeys } from "@/lib/queryKeys";
 
 const FRACTIONAL_UNITS = ["KGS", "GMS", "LTR", "MLT", "MTR", "CMS", "SQM", "CBM"];
 const isFractional = (p: Product) => !p.trackSerial && !!p.unit && FRACTIONAL_UNITS.includes(p.unit.toUpperCase());
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
+
+const isEditable = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
 // One register, two pages: selling, and returns/exchanges against an earlier bill.
 export function Register({ mode }: { mode: "sale" | "return" }) {
@@ -77,18 +79,11 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
   );
   const [cameraScannerOpen, setCameraScannerOpen] = useState(false);
   const [serialFor, setSerialFor] = useState<Product | null>(null);
-  const [priceFor, setPriceFor] = useState<{ product: Product; serial?: string } | null>(null);
+  const [priceFor, setPriceFor] = useState<{ product: Product; serial?: string; qty?: number } | null>(null);
   const [scaleBusy, setScaleBusy] = useState<number | null>(null);
 
-  // Manual add — the fallback for when the barcode scanner isn't working: type
-  // a product name or barcode and pick from the matches. Debounced so we don't
-  // hit the API on every keystroke; setState lives in the timeout callback (not
-  // the effect body) to satisfy the React Compiler lint rules.
-  const [manualQuery, setManualQuery] = useState("");
-  const committedQuery = useDebouncedValue(manualQuery.trim(), 200);
-  const { data: manualResults } = useProducts(committedQuery);
-  // Paused products stay out of the pick list; a scan of one says why.
-  const sellable = manualResults?.filter((p) => p.onSale) ?? [];
+  // The scan-or-type box; the cursor returns here after each item.
+  const pickerRef = useRef<HTMLInputElement>(null);
 
   const sym = currencySymbolOf(shop);
   const money = (n: number) => formatMoney(n, sym);
@@ -115,7 +110,7 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
   });
 
   const addToCart = useCallback(
-    (product: Product, serial?: string) => {
+    (product: Product, serial?: string, qty = 1) => {
       setCompletedSale(null);
       if (!product.onSale) {
         show(t("pos.paused", { name: product.name }), "error");
@@ -123,7 +118,7 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
       }
       // Most of the catalogue starts unpriced: ask once, save it, then add.
       if (!product.sellingPrice) {
-        setPriceFor({ product, serial });
+        setPriceFor({ product, serial, qty });
         return;
       }
       // Serial/IMEI-tracked products are added by unit: scanning an IMEI adds
@@ -143,12 +138,13 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
           if (!existing) return [...prev, { product, quantity: 1, serials: [serial] }];
           return prev.map((i) => (i.product.id === product.id ? { ...i, quantity: i.quantity + 1, serials: [...(i.serials ?? []), serial] } : i));
         }
-        if (!existing) return [...prev, { product, quantity: 1 }];
-        if (!shop?.allowNegativeStock && existing.quantity + 1 > product.stock + 1e-9) {
+        const next = r3((existing?.quantity ?? 0) + qty);
+        if ((existing || qty > 1) && !shop?.allowNegativeStock && next > product.stock + 1e-9) {
           show(t("pos.onlyInStock", { count: r3(product.stock), name: product.name }), "error");
           return prev;
         }
-        return prev.map((item) => (item.product.id === product.id ? { ...item, quantity: r3(item.quantity + 1) } : item));
+        if (!existing) return [...prev, { product, quantity: next }];
+        return prev.map((item) => (item.product.id === product.id ? { ...item, quantity: next } : item));
       });
     },
     [show, shop?.allowNegativeStock, shop?.serialTracking, t]
@@ -156,12 +152,21 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
 
   const handleScan = useCallback(
     async (code: string) => {
+      const box = pickerRef.current;
+      const pending = parseQuickAdd(box?.value ?? "");
+      const qty = pending.term ? 1 : pending.qty;
+      if (box && !pending.term && box.value) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box, "");
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+      }
       // One lookup resolves a barcode or an external SKU.
       const r = await resolveScan<Product, Customer>(code, {
         product: async (c) => (await api.get<{ type: "product"; product: Product }>(`/products/scan/${encodeURIComponent(c)}`)).product,
         customerByCard: (c) => api.get<Customer>(`/customers/by-card/${encodeURIComponent(c)}`),
       });
-      if (r.type === "product") addToCart(r.product);
+      // Scanned from another field: the next typing belongs in the search box.
+      focusPicker(pickerRef);
+      if (r.type === "product") addToCart(r.product, undefined, qty);
       else if (r.type === "customer") {
         changeBuyer(billCustomer(r.customer));
         show(t("pos.customerFound", { name: r.customer.name }), "success");
@@ -259,6 +264,7 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
       // Soundbox-style confirmation: a chime and the amount, spoken, for every sale.
       playPaymentConfirmation(invoice.totalAmount, true);
       resetSale();
+      focusPicker(pickerRef);
       // Cash sale + a drawer on the receipt printer: kick it open (best effort).
       const till = tillPrinter();
       if (till.enabled) {
@@ -284,6 +290,30 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
       finalizeSale();
     },
   });
+
+  // A closed prompt hands the cursor back to the box.
+  useEffect(() => {
+    if (!priceFor && !serialFor && !cameraScannerOpen) focusPicker(pickerRef);
+  }, [priceFor, serialFor, cameraScannerOpen]);
+
+  // Typing or F2 goes to the box, F9 finishes the sale — from anywhere on the till.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "F2") {
+        e.preventDefault();
+        pickerRef.current?.focus();
+      } else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey && !isEditable(e.target) && !priceFor && !serialFor && !cameraScannerOpen && !displayLinkOpen) {
+        // Typing with no field selected starts a search: the focus moves before
+        // the character lands, so it ends up in the box.
+        pickerRef.current?.focus();
+      } else if (e.key === "F9" && !e.repeat && !priceFor && !serialFor) {
+        e.preventDefault();
+        finalizeSale();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [finalizeSale, priceFor, serialFor, cameraScannerOpen, displayLinkOpen]);
 
   function setQuantity(productId: number, qty: number) {
     setCart((prev) =>
@@ -394,7 +424,7 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
           onDone={(priced) => {
             setPriceFor(null);
             queryClient.invalidateQueries({ queryKey: queryKeys.products });
-            addToCart(priced, priceFor.serial);
+            addToCart(priced, priceFor.serial, priceFor.qty);
           }}
         />
       )}
@@ -504,66 +534,13 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
         <Card className="p-5">
           <h2 className="mb-4 text-base font-semibold text-foreground">{t(returning ? "returns.newItems" : "pos.cart")}</h2>
 
-          {/* Manual add — the scanner fallback. Always visible so a cashier can
-              still bill by typing a product name or barcode when the barcode
-              scanner is unplugged, dead, or the code won't scan. */}
-          <div className="relative mb-4">
-            <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-2">
-              <Search className="h-4 w-4 shrink-0 text-foreground/40" aria-hidden="true" />
-              <input
-                type="text"
-                value={manualQuery}
-                onChange={(e) => setManualQuery(e.target.value)}
-                placeholder={t("pos.manualPlaceholder")}
-                aria-label={t("pos.manualAria")}
-                className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-foreground/40"
-              />
-              {manualQuery && (
-                <button
-                  type="button"
-                  aria-label={t("pos.clearSearch")}
-                  onClick={() => setManualQuery("")}
-                  className="text-foreground/40 hover:text-foreground"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-            {manualQuery.trim() && committedQuery && (
-              <div className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-border bg-surface shadow-lg">
-                {!manualResults ? (
-                  <p className="px-3 py-2.5 text-sm text-foreground/50">{t("pos.searching")}</p>
-                ) : sellable.length === 0 ? (
-                  <p className="px-3 py-2.5 text-sm text-foreground/50">{t("pos.noMatch", { query: committedQuery })}</p>
-                ) : (
-                  sellable.slice(0, 8).map((p) => {
-                    const outOfStock = p.stock <= 0 && !shop?.allowNegativeStock;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        disabled={outOfStock}
-                        onClick={() => {
-                          addToCart(p);
-                          setManualQuery("");
-                        }}
-                        className="flex w-full items-center justify-between gap-3 border-b border-border px-3 py-2.5 text-left text-sm last:border-b-0 hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                          {p.name}
-                          {p.barcode && <span className="ml-1.5 font-normal text-foreground/40">· {p.barcode}</span>}
-                        </span>
-                        <span className="shrink-0 text-foreground/70">{money(effectivePrice(p))}</span>
-                        <span className={`shrink-0 text-xs ${outOfStock ? "text-danger" : "text-foreground/40"}`}>
-                          {outOfStock ? t("pos.outOfStock") : t("pos.inStock", { count: r3(p.stock) })}
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
+          <ProductPicker
+            inputRef={pickerRef}
+            onAdd={(product, qty) => addToCart(product, undefined, qty)}
+            onError={(message) => show(message, "error")}
+            money={money}
+            allowNegativeStock={!!shop?.allowNegativeStock}
+          />
 
           {cart.length === 0 ? (
             <p className="py-10 text-center text-sm text-foreground/50">{t(returning ? "returns.newItemsEmpty" : "pos.cartEmpty")}</p>
@@ -602,42 +579,56 @@ export function Register({ mode }: { mode: "sale" | "return" }) {
                           <button type="button" onClick={() => setSerialFor(item.product)} className="rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-surface-muted">
                             {t("pos.editUnits", { count: item.quantity })}
                           </button>
-                        ) : isFractional(item.product) ? (
+                        ) : (
                           <div className="flex items-center gap-1.5">
-                            <input
-                              type="number"
-                              min={0}
-                              step="0.001"
-                              aria-label={t("pos.qtyAria", { name: item.product.name })}
-                              value={item.quantity}
-                              onChange={(e) => setQuantity(item.product.id, Number(e.target.value) || 0)}
-                              className="tabular w-24 rounded-md border border-border bg-surface px-2 py-1 text-sm"
-                            />
-                            {scaleSupported() && (
-                              <button type="button" aria-label={t("pos.readWeightAria", { name: item.product.name })} disabled={scaleBusy === item.product.id} onClick={() => weigh(item.product.id)} className="flex h-7 w-7 items-center justify-center rounded-md border border-border hover:bg-surface-muted">
-                                <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                            {!isFractional(item.product) && (
+                              <button
+                                type="button"
+                                aria-label={t("pos.decreaseAria", { name: item.product.name })}
+                                onClick={() => updateQuantity(item.product.id, -1)}
+                                className="flex h-9 w-9 items-center justify-center rounded-md border border-border hover:bg-surface-muted"
+                              >
+                                <Minus className="h-4 w-4" aria-hidden="true" />
                               </button>
                             )}
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              aria-label={t("pos.decreaseAria", { name: item.product.name })}
-                              onClick={() => updateQuantity(item.product.id, -1)}
-                              className="flex h-7 w-7 items-center justify-center rounded-md border border-border hover:bg-surface-muted"
-                            >
-                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <span className="tabular w-6 text-center">{item.quantity}</span>
-                            <button
-                              type="button"
-                              aria-label={t("pos.increaseAria", { name: item.product.name })}
-                              onClick={() => updateQuantity(item.product.id, 1)}
-                              className="flex h-7 w-7 items-center justify-center rounded-md border border-border hover:bg-surface-muted"
-                            >
-                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
+                            {/* Typed quantities apply on Enter or on leaving the box, so a
+                                half-typed number never changes the bill. */}
+                            <input
+                              key={item.quantity}
+                              type="number"
+                              min={0}
+                              step={isFractional(item.product) ? "0.001" : "1"}
+                              inputMode="decimal"
+                              aria-label={t("pos.qtyAria", { name: item.product.name })}
+                              defaultValue={item.quantity}
+                              onFocus={(e) => e.target.select()}
+                              onBlur={(e) => {
+                                const next = Number(e.target.value);
+                                if (next > 0 && next !== item.quantity) setQuantity(item.product.id, isFractional(item.product) ? next : Math.round(next));
+                                e.target.value = String(item.quantity);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key !== "Enter") return;
+                                e.currentTarget.blur();
+                                focusPicker(pickerRef);
+                              }}
+                              className="tabular h-9 w-20 rounded-md border border-border bg-surface px-2 text-center text-sm"
+                            />
+                            {!isFractional(item.product) && (
+                              <button
+                                type="button"
+                                aria-label={t("pos.increaseAria", { name: item.product.name })}
+                                onClick={() => updateQuantity(item.product.id, 1)}
+                                className="flex h-9 w-9 items-center justify-center rounded-md border border-border hover:bg-surface-muted"
+                              >
+                                <Plus className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            )}
+                            {isFractional(item.product) && scaleSupported() && (
+                              <button type="button" aria-label={t("pos.readWeightAria", { name: item.product.name })} disabled={scaleBusy === item.product.id} onClick={() => weigh(item.product.id)} className="flex h-9 w-9 items-center justify-center rounded-md border border-border hover:bg-surface-muted">
+                                <Scale className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>

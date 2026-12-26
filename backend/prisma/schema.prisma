@@ -48,7 +48,7 @@ model ShopSettings {
   receiptHeader  String?
   receiptFooter  String   @default("ขอบคุณที่ใช้บริการ")
   showGst        Boolean  @default(true)
-  autoPrintReceipt Boolean @default(false)
+  autoPrintReceipt Boolean @default(true)
   // Unused since server-side USB printing was removed; tills print via QZ Tray.
   // Paper width in mm; only 58 or 80 are meaningful (drives the fixed
   // monospace column count for the raw text layout).
